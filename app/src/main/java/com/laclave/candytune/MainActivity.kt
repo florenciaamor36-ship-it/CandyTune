@@ -18,6 +18,7 @@ class MainActivity : ComponentActivity() {
     private val onlineLibrary = mutableStateOf<List<AudioTrack>>(emptyList())
     private val onlineLoading = mutableStateOf(false)
     private val onlineError = mutableStateOf<String?>(null)
+    private val playbackError = mutableStateOf<String?>(null)
     private val hasAudioPermission = mutableStateOf(false)
     private lateinit var playback: PlaybackController
     private val onlineRepository = OnlineMusicRepository()
@@ -30,6 +31,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         playback = PlaybackController(applicationContext)
+        playback.onError = { message -> runOnUiThread { playbackError.value = message } }
         val permission = audioPermission()
         hasAudioPermission.value = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
         if (hasAudioPermission.value) refreshLibrary()
@@ -40,12 +42,13 @@ class MainActivity : ComponentActivity() {
                 onlineTracks = onlineLibrary.value,
                 onlineLoading = onlineLoading.value,
                 onlineError = onlineError.value,
+                playbackError = playbackError.value,
                 onSearchOnline = { query -> searchOnline(query) },
                 onLoadMoreOnline = { searchOnline(lastOnlineQuery, append = true) },
                 hasAudioPermission = hasAudioPermission.value,
                 onRequestAudioPermission = { permissionLauncher.launch(permission) },
                 playback = playback.snapshot.value,
-                onPlayTrack = { track -> playback.play(track, library.value + onlineLibrary.value) },
+                onPlayTrack = { track -> playbackError.value = null; playback.play(track, library.value + onlineLibrary.value) },
                 onTogglePlayback = { playback.toggle() },
                 onNextTrack = { playback.next() },
                 onPreviousTrack = { playback.previous() },
@@ -84,8 +87,11 @@ class MainActivity : ComponentActivity() {
         onlineError.value = null
         searchJob = lifecycleScope.launch {
             try {
-                val page = onlineRepository.search(if (append) lastOnlineQuery else query, requestedPage)
-                if (version == searchVersion) onlineLibrary.value = if (append) onlineLibrary.value + page else page
+                val result = onlineRepository.searchDetailed(if (append) lastOnlineQuery else query, requestedPage)
+                if (version == searchVersion) {
+                    onlineLibrary.value = if (append) onlineLibrary.value + result.tracks else result.tracks
+                    onlineError.value = result.failures.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+                }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
