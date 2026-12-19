@@ -40,7 +40,7 @@ class OnlineCatalogRulesTest {
             null
         } catch (e: UnknownHostException) { e }
         assertTrue(result?.message.orEmpty().contains("catalog.example"))
-        assertEquals(1, result?.suppressed?.size)
+        assertEquals(1, result?.cause?.suppressed?.size)
     }
 
     @Test fun licenseAndArchiveFiltersRejectRestrictedCatalogItems() {
