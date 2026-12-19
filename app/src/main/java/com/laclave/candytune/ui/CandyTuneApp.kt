@@ -41,6 +41,7 @@ fun CandyTuneApp(
     onlineTracks: List<AudioTrack> = emptyList(),
     onlineLoading: Boolean = false,
     onlineError: String? = null,
+    playbackError: String? = null,
     onSearchOnline: (String) -> Unit = {},
     onLoadMoreOnline: () -> Unit = {},
     hasAudioPermission: Boolean = false,
@@ -68,6 +69,7 @@ fun CandyTuneApp(
                     "Buscar" -> OnlineScreen(onlineTracks, onlineLoading, onlineError, onSearchOnline, onLoadMoreOnline, onPlayTrack)
                     else -> HomeScreen(onlineTracks, onlineLoading, onlineError, onSearchOnline, onLoadMoreOnline, audioTracks, hasAudioPermission, onRequestAudioPermission, onPlay = onPlayTrack)
                 }
+                playbackError?.let { message -> Text("No se pudo reproducir: $message", color = Yellow, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) }
                 playback.track?.let { track -> MiniPlayer(track, playback, onTogglePlayback, onNextTrack, onPreviousTrack, onSeek) }
                 NavigationBar(containerColor = Color(0xF2191128), tonalElevation = 0.dp) {
                     listOf(Triple("Inicio", Icons.Default.Home, "Inicio"), Triple("Buscar", Icons.Default.Search, "Buscar"), Triple("Biblioteca", Icons.Default.LibraryMusic, "Biblioteca"), Triple("Videos", Icons.Default.Videocam, "Videos")).forEach { (label, icon, title) ->
@@ -88,7 +90,7 @@ fun CandyTuneApp(
         FeaturedCard(onPlay = { if (onlineTracks.isNotEmpty()) onPlay(onlineTracks.first()) else onSearchOnline("") })
         Spacer(Modifier.height(24.dp)); Row(verticalAlignment = Alignment.CenterVertically) { Text("Música online", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text("4 FUENTES ONLINE", color = Aqua, fontSize = 8.sp, fontWeight = FontWeight.Bold) }
         Spacer(Modifier.height(10.dp)); LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(listOf("Pop", "Rock", "Jazz", "Electrónica", "Clásica")) { genre -> GenreChip(genre) { onSearchOnline(genre) } } }; Spacer(Modifier.height(6.dp))
-        when { onlineLoading -> Text("Buscando música con licencia abierta…", color = Color(0xFFBFB2D1), fontSize = 12.sp); onlineError != null -> Text("No pudimos consultar el catálogo ahora. Probá buscar de nuevo.", color = Yellow, fontSize = 12.sp); onlineTracks.isEmpty() -> Text("No hay pistas online para mostrar ahora.", color = Color(0xFFBFB2D1), fontSize = 12.sp); else -> onlineTracks.take(5).forEachIndexed { i, track -> TrackRow(track, i) { onPlay(track) } } }
+        when { onlineLoading -> Text("Buscando música con licencia abierta…", color = Color(0xFFBFB2D1), fontSize = 12.sp); onlineError != null -> Text("Algunas fuentes no respondieron: $onlineError", color = Yellow, fontSize = 11.sp, lineHeight = 15.sp); onlineTracks.isEmpty() -> Text("No hay pistas online para mostrar ahora.", color = Color(0xFFBFB2D1), fontSize = 12.sp); else -> onlineTracks.take(5).forEachIndexed { i, track -> TrackRow(track, i) { onPlay(track) } } }
         Spacer(Modifier.height(20.dp)); Row(verticalAlignment = Alignment.CenterVertically) { Text("Del teléfono", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text("${audioTracks.size} pistas", color = Aqua, fontSize = 10.sp) }
         Spacer(Modifier.height(7.dp)); when { !hasPermission -> PermissionCard(requestPermission); audioTracks.isEmpty() -> Text("Tu biblioteca local aparece al dar permiso.", color = Color(0xFFBFB2D1), fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp)); else -> audioTracks.take(3).forEachIndexed { i, track -> TrackRow(track, i) { onPlay(track) } } }
         Spacer(Modifier.height(30.dp))
@@ -123,11 +125,22 @@ fun CandyTuneApp(
 }
 
 @Composable private fun BrandHeader() {
+    var showSettings by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         GlossBadge("✦", listOf(Pink, Purple, Aqua), Modifier.size(48.dp), 17); Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) { Text("CANDYTUNE", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp); Text("LA CLAVE ARGENTINA · MÚSICA", color = Aqua, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp) }
-        RoundIcon(Icons.Default.Notifications, "Avisos"); Spacer(Modifier.width(10.dp)); RoundIcon(Icons.Default.Settings, "Ajustes")
+        RoundIcon(Icons.Default.Notifications, "Avisos"); Spacer(Modifier.width(10.dp))
+        Box(Modifier.size(39.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(Color(0xFF302344)).clickable { showSettings = true }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Settings, "Ajustes", tint = Color.White, modifier = Modifier.size(19.dp)) }
     }
+    if (showSettings) AlertDialog(
+        onDismissRequest = { showSettings = false },
+        title = { Text("Ajustes de CandyTune") },
+        text = { Text("Fuentes online conectadas en esta versión: Audius, Internet Archive, media.ccc.de y PeerTube. La app aún está en prueba; si una pista no reproduce, informanos el nombre y la fuente que aparece en la lista.") },
+        confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Entendido") } },
+        containerColor = Color(0xFF302344),
+        titleContentColor = Color.White,
+        textContentColor = Color(0xFFC5B8D9)
+    )
 }
 
 @Composable private fun CandyBackdrop(modifier: Modifier = Modifier) {
@@ -182,7 +195,7 @@ fun CandyTuneApp(
             Icon(Icons.Default.Search, null, tint = Aqua); Spacer(Modifier.width(10.dp)); BasicTextField(value = query, onValueChange = { query = it }, modifier = Modifier.weight(1f), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch(query) }), decorationBox = { inner -> if (query.isEmpty()) Text("Artista o canción", color = Color(0xFFA99BBE), fontSize = 13.sp); inner() }); IconButton(onClick = { onSearch(query) }) { Icon(Icons.Default.ArrowForward, "Buscar", tint = Pink) }
         }
         Spacer(Modifier.height(12.dp)); if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Pink, trackColor = Color(0xFF4A355E))
-        if (error != null) Text("Falló la búsqueda: $error", color = Yellow, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp))
+        if (error != null) Text("Fuentes con error: $error", color = Yellow, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
         if (!loading && tracks.isEmpty() && error == null) Text("Todavía no hay resultados. Buscá un artista o tema.", color = Color(0xFFBFB2D1), fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) { items(tracks) { track -> TrackRow(track, track.title.hashCode(), onClick = { onPlay(track) }) }; item { if (tracks.isNotEmpty()) TextButton(onClick = onLoadMore, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text(if (loading) "Cargando…" else "Cargar más música", color = Aqua) } } }
     }
@@ -203,7 +216,7 @@ fun CandyTuneApp(
 @Composable private fun TrackRow(track: AudioTrack, index: Int, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).shadow(4.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(listOf(Pink, Aqua, Yellow, Mint)[index % 4], Purple))), contentAlignment = Alignment.Center) { SugarTexture(Modifier.matchParentSize(), index); Icon(Icons.Default.MusicNote, null, tint = Color.White, modifier = Modifier.size(25.dp)) }
-        Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(track.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(track.artist, color = Color(0xFFBFB2D1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); if (track.sourceUrl != null) Text(if (track.licenseUrl != null) "${track.source} · ${licenseLabel(track.licenseUrl)}" else track.source, color = Aqua.copy(alpha = .85f), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }; Text(formatDuration(track.durationMs), color = Color(0xFFA99BBE), fontSize = 11.sp); Spacer(Modifier.width(12.dp)); Icon(Icons.Default.PlayArrow, null, tint = Pink)
+        Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(track.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(track.artist, color = Color(0xFFBFB2D1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); Text("Fuente: ${track.source}" + (track.licenseUrl?.let { " · ${licenseLabel(it)}" } ?: ""), color = Aqua.copy(alpha = .85f), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }; Text(formatDuration(track.durationMs), color = Color(0xFFA99BBE), fontSize = 11.sp); Spacer(Modifier.width(12.dp)); Icon(Icons.Default.PlayArrow, null, tint = Pink)
     }
 }
 
