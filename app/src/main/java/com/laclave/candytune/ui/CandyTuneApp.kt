@@ -20,6 +20,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.laclave.candytune.AudioTrack
 import java.util.Locale
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
 private val Deep = Color(0xFF100B22)
 private val Pink = Color(0xFFFF55B8)
@@ -28,12 +34,14 @@ private val Aqua = Color(0xFF55E7F2)
 private val Yellow = Color(0xFFFFD85B)
 private val Mint = Color(0xFF6CE7B0)
 private val TextureInk = Color(0xFF5C3678)
-private data class Mix(val title: String, val artist: String, val emoji: String, val a: Color, val b: Color)
-private val demoMixes = listOf(Mix("Mix de muestra", "Luna Pop", "🍭", Pink, Purple), Mix("Neón de verano", "Los Cometas", "🌈", Aqua, Purple), Mix("Nubes de algodón", "Mila Sol", "☁️", Yellow, Pink))
 
 @Composable
 fun CandyTuneApp(
     audioTracks: List<AudioTrack> = emptyList(),
+    onlineTracks: List<AudioTrack> = emptyList(),
+    onlineLoading: Boolean = false,
+    onlineError: String? = null,
+    onSearchOnline: (String) -> Unit = {},
     hasAudioPermission: Boolean = false,
     onRequestAudioPermission: () -> Unit = {},
     playback: com.laclave.candytune.PlaybackSnapshot = com.laclave.candytune.PlaybackSnapshot(),
@@ -56,8 +64,8 @@ fun CandyTuneApp(
                 when (selectedTab) {
                     "Biblioteca" -> LibraryScreen(audioTracks, hasAudioPermission, onRequestAudioPermission, onPlay = onPlayTrack)
                     "Videos" -> PlaceholderScreen("Videos", "Tus videos aparecerán acá cuando conectemos las fuentes compatibles.", Icons.Default.Videocam)
-                    "Buscar" -> PlaceholderScreen("Buscar música", "La búsqueda por motores se incorpora después de validar sus APIs y condiciones.", Icons.Default.Search)
-                    else -> HomeScreen(audioTracks, hasAudioPermission, onRequestAudioPermission, onPlay = onPlayTrack)
+                    "Buscar" -> OnlineScreen(onlineTracks, onlineLoading, onlineError, onSearchOnline, onPlayTrack)
+                    else -> HomeScreen(onlineTracks, onlineLoading, onlineError, onSearchOnline, audioTracks, hasAudioPermission, onRequestAudioPermission, onPlay = onPlayTrack)
                 }
                 playback.track?.let { track -> MiniPlayer(track, playback, onTogglePlayback, onNextTrack, onPreviousTrack, onSeek) }
                 NavigationBar(containerColor = Color(0xF2191128), tonalElevation = 0.dp) {
@@ -70,18 +78,18 @@ fun CandyTuneApp(
     }
 }
 
-@Composable private fun HomeScreen(audioTracks: List<AudioTrack>, hasPermission: Boolean, requestPermission: () -> Unit, onPlay: (AudioTrack) -> Unit) {
+@Composable private fun HomeScreen(onlineTracks: List<AudioTrack>, onlineLoading: Boolean, onlineError: String?, onSearchOnline: (String) -> Unit, audioTracks: List<AudioTrack>, hasPermission: Boolean, requestPermission: () -> Unit, onPlay: (AudioTrack) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(24.dp)); BrandHeader(); Spacer(Modifier.height(23.dp))
         Text("¡Hola, estrella! ✨", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
         Text("¿Qué aventura escuchamos hoy?", color = Color(0xFFC5B8D9), fontSize = 14.sp)
-        Spacer(Modifier.height(18.dp)); SearchPill(); Spacer(Modifier.height(20.dp))
-        FeaturedCard(onPlay = { if (audioTracks.isNotEmpty()) onPlay(audioTracks.first()) else if (!hasPermission) requestPermission() })
-        Spacer(Modifier.height(24.dp)); Text("Tu mezcla mágica", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(13.dp)); LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(demoMixes) { mix -> MixCard(mix) { if (audioTracks.isNotEmpty()) onPlay(audioTracks.first()) else if (!hasPermission) requestPermission() } } }
-        Spacer(Modifier.height(22.dp)); Row(verticalAlignment = Alignment.CenterVertically) { Text("Música de tu teléfono", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text("${audioTracks.size} pistas", color = Aqua, fontSize = 11.sp) }
-        Spacer(Modifier.height(8.dp))
-        when { !hasPermission -> PermissionCard(requestPermission); audioTracks.isEmpty() -> Text("Todavía no encontramos canciones en el dispositivo.", color = Color(0xFFBFB2D1), fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp)); else -> audioTracks.take(4).forEachIndexed { i, track -> TrackRow(track, i) { onPlay(track) } } }
+        Spacer(Modifier.height(18.dp)); OnlineSearchField(onSearchOnline); Spacer(Modifier.height(18.dp))
+        FeaturedCard(onPlay = { if (onlineTracks.isNotEmpty()) onPlay(onlineTracks.first()) else onSearchOnline("") })
+        Spacer(Modifier.height(24.dp)); Row(verticalAlignment = Alignment.CenterVertically) { Text("Música online", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text("INTERNET ARCHIVE", color = Aqua, fontSize = 8.sp, fontWeight = FontWeight.Bold) }
+        Spacer(Modifier.height(10.dp)); LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(listOf("Pop", "Rock", "Jazz", "Electrónica", "Clásica")) { genre -> GenreChip(genre) { onSearchOnline(genre) } } }; Spacer(Modifier.height(6.dp))
+        when { onlineLoading -> Text("Buscando música con licencia abierta…", color = Color(0xFFBFB2D1), fontSize = 12.sp); onlineError != null -> Text("No pudimos consultar el catálogo ahora. Probá buscar de nuevo.", color = Yellow, fontSize = 12.sp); onlineTracks.isEmpty() -> Text("No hay pistas online para mostrar ahora.", color = Color(0xFFBFB2D1), fontSize = 12.sp); else -> onlineTracks.take(5).forEachIndexed { i, track -> TrackRow(track, i) { onPlay(track) } } }
+        Spacer(Modifier.height(20.dp)); Row(verticalAlignment = Alignment.CenterVertically) { Text("Del teléfono", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text("${audioTracks.size} pistas", color = Aqua, fontSize = 10.sp) }
+        Spacer(Modifier.height(7.dp)); when { !hasPermission -> PermissionCard(requestPermission); audioTracks.isEmpty() -> Text("Tu biblioteca local aparece al dar permiso.", color = Color(0xFFBFB2D1), fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp)); else -> audioTracks.take(3).forEachIndexed { i, track -> TrackRow(track, i) { onPlay(track) } } }
         Spacer(Modifier.height(30.dp))
     }
 }
@@ -146,8 +154,37 @@ fun CandyTuneApp(
     Box(Modifier.size(39.dp).shadow(6.dp, CircleShape).background(Color(0xFF302344), CircleShape), contentAlignment = Alignment.Center) { Icon(icon, desc, tint = Color.White, modifier = Modifier.size(19.dp)) }
 }
 
-@Composable private fun SearchPill() {
-    Box(Modifier.fillMaxWidth().height(49.dp).shadow(6.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Color(0xFF302344))) { SugarTexture(Modifier.matchParentSize(), 2); Row(Modifier.fillMaxSize().padding(horizontal = 15.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Search, null, tint = Aqua, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(10.dp)); Text("Canción, artista o video...", color = Color(0xFFA99BBE), fontSize = 13.sp, modifier = Modifier.weight(1f)); Icon(Icons.Default.Mic, null, tint = Pink, modifier = Modifier.size(19.dp)) } }
+@Composable private fun GenreChip(label: String, onClick: () -> Unit) {
+    Box(Modifier.shadow(4.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(Brush.verticalGradient(listOf(Purple, Color(0xFF452B77)))).clickable(onClick = onClick).padding(horizontal = 13.dp, vertical = 8.dp)) {
+        SugarTexture(Modifier.matchParentSize(), label.hashCode())
+        Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable private fun OnlineSearchField(onSearch: (String) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    val keyboard = LocalSoftwareKeyboardController.current
+    Row(Modifier.fillMaxWidth().height(54.dp).shadow(8.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Color(0xFF302344)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.Search, null, tint = Aqua, modifier = Modifier.size(21.dp)); Spacer(Modifier.width(10.dp))
+        BasicTextField(value = query, onValueChange = { query = it }, modifier = Modifier.weight(1f), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch(query); keyboard?.hide() }), decorationBox = { inner -> if (query.isEmpty()) Text("Buscar canciones online…", color = Color(0xFFA99BBE), fontSize = 13.sp); inner() })
+        Spacer(Modifier.width(8.dp)); IconButton(onClick = { onSearch(query); keyboard?.hide() }) { Icon(Icons.Default.ArrowForward, "Buscar", tint = Pink) }
+    }
+}
+
+@Composable private fun OnlineScreen(tracks: List<AudioTrack>, loading: Boolean, error: String?, onSearch: (String) -> Unit, onPlay: (AudioTrack) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        Spacer(Modifier.height(24.dp)); BrandHeader(); Spacer(Modifier.height(22.dp)); Text("Descubrí música online", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
+        Text("Netlabels de Internet Archive · CC declarada por el registro", color = Color(0xFFC5B8D9), fontSize = 11.sp)
+        Text("La licencia la informa Archive; revisá el registro original antes de reutilizar una pista.", color = Color(0xFF9586A9), fontSize = 9.sp, lineHeight = 13.sp); Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth().height(52.dp).shadow(8.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Color(0xFF302344)).padding(start = 14.dp, end = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Search, null, tint = Aqua); Spacer(Modifier.width(10.dp)); BasicTextField(value = query, onValueChange = { query = it }, modifier = Modifier.weight(1f), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch(query) }), decorationBox = { inner -> if (query.isEmpty()) Text("Artista o canción", color = Color(0xFFA99BBE), fontSize = 13.sp); inner() }); IconButton(onClick = { onSearch(query) }) { Icon(Icons.Default.ArrowForward, "Buscar", tint = Pink) }
+        }
+        Spacer(Modifier.height(12.dp)); if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Pink, trackColor = Color(0xFF4A355E))
+        if (error != null) Text("Falló la búsqueda: $error", color = Yellow, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp))
+        if (!loading && tracks.isEmpty() && error == null) Text("Todavía no hay resultados. Buscá un artista o tema.", color = Color(0xFFBFB2D1), fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) { items(tracks) { track -> TrackRow(track, track.title.hashCode(), onClick = { onPlay(track) }) } }
+    }
 }
 
 @Composable private fun FeaturedCard(onPlay: () -> Unit) {
@@ -169,11 +206,18 @@ fun CandyTuneApp(
 @Composable private fun TrackRow(track: AudioTrack, index: Int, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).shadow(4.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(listOf(Pink, Aqua, Yellow, Mint)[index % 4], Purple))), contentAlignment = Alignment.Center) { SugarTexture(Modifier.matchParentSize(), index); Icon(Icons.Default.MusicNote, null, tint = Color.White, modifier = Modifier.size(25.dp)) }
-        Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(track.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(track.artist, color = Color(0xFFBFB2D1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }; Text(formatDuration(track.durationMs), color = Color(0xFFA99BBE), fontSize = 11.sp); Spacer(Modifier.width(12.dp)); Icon(Icons.Default.PlayArrow, null, tint = Pink)
+        Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(track.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(track.artist, color = Color(0xFFBFB2D1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); if (track.source == "Internet Archive") Text("${track.source} · ${licenseLabel(track.licenseUrl)}", color = Aqua.copy(alpha = .85f), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }; Text(formatDuration(track.durationMs), color = Color(0xFFA99BBE), fontSize = 11.sp); Spacer(Modifier.width(12.dp)); Icon(Icons.Default.PlayArrow, null, tint = Pink)
     }
 }
 
 private fun formatDuration(duration: Long): String { val total = duration / 1000; return String.format(Locale.getDefault(), "%d:%02d", total / 60, total % 60) }
+private fun licenseLabel(url: String?): String = when {
+    url == null -> "licencia no disponible"
+    "publicdomain/zero" in url.lowercase() -> "CC0 declarada"
+    "by-sa" in url.lowercase() -> "CC BY-SA declarada"
+    "by/" in url.lowercase() -> "CC BY declarada"
+    else -> "licencia declarada"
+}
 
 @Composable private fun MiniPlayer(track: AudioTrack, playback: com.laclave.candytune.PlaybackSnapshot, onToggle: () -> Unit, onNext: () -> Unit, onPrevious: () -> Unit, onSeek: (Long) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).shadow(10.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Color(0xFF352548)).padding(horizontal = 11.dp, vertical = 8.dp)) {
