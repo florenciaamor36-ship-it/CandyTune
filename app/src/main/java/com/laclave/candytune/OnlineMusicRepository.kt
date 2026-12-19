@@ -2,7 +2,9 @@ package com.laclave.candytune
 
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.supervisorScope
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -11,9 +13,33 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 
-/** Read-only catalog adapter for the Internet Archive Netlabels collection. */
+/** Aggregates separate streaming search adapters for public music catalogs. */
 class OnlineMusicRepository {
-    suspend fun search(query: String, page: Int = 1): List<AudioTrack> = withContext(Dispatchers.IO) {
+    suspend fun searchAudius(query: String, page: Int = 1): List<AudioTrack> = withContext(Dispatchers.IO) {
+        val root = getJson(OnlineCatalogRules.audiusSearchUrl(query, page))
+        val data = root.optJSONArray("data") ?: return@withContext emptyList()
+        (0 until data.length()).mapNotNull { index ->
+            val item = data.optJSONObject(index) ?: return@mapNotNull null
+            val trackId = item.optString("id")
+            if (!OnlineCatalogRules.audiusPlayable(item.optBoolean("is_streamable", false), item.optBoolean("is_available", false), trackId)) return@mapNotNull null
+            val streamUrl = OnlineCatalogRules.audiusStream(trackId) ?: return@mapNotNull null
+            val sourceUrl = "https://audius.co${item.optString("permalink")}"
+            val artist = item.optJSONObject("user")?.optString("name")?.takeIf { it.isNotBlank() } ?: "Artista Audius"
+            val durationMs = item.optLong("duration", 0L) * 1000L
+            val uri = Uri.parse(streamUrl)
+            AudioTrack(-((trackId.hashCode().toLong() and 0x7fffffffL).coerceAtLeast(1L)), item.optString("title", "Sin título"), artist, durationMs, uri, "Audius", item.optString("license").takeIf { it.isNotBlank() }, sourceUrl)
+        }
+    }
+    suspend fun search(query: String, page: Int = 1): List<AudioTrack> = supervisorScope {
+        val audius = async { searchAudius(query, page) }
+        val archive = async { searchArchive(query, page) }
+        val online = mutableListOf<AudioTrack>()
+        try { online.addAll(audius.await()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+        try { online.addAll(archive.await()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+        online
+    }
+
+    private suspend fun searchArchive(query: String, page: Int): List<AudioTrack> = withContext(Dispatchers.IO) {
         val clean = query.trim().take(100)
         val licensed = ALLOWED_LICENSES.joinToString(" OR ") { "licenseurl:\"$it\"" }
         val words = clean.split(Regex("\\s+")).filter { it.isNotBlank() }
@@ -54,9 +80,8 @@ class OnlineMusicRepository {
                 val artist = file.optString("artist").ifBlank { metadata.optString("creator", "Artista desconocido") }
                 val duration = parseSeconds(file.optString("length")) * 1000L
                 val stream = "https://archive.org/download/${encodePath(id)}/${encodePath(filename)}"
-                val hash = "$id/$filename".hashCode().toLong()
-                val stableId = if (hash == 0L) Long.MIN_VALUE else -kotlin.math.abs(hash)
-                result += AudioTrack(stableId, title, artist, duration, Uri.parse(stream), "Internet Archive", license)
+                val stableId = -(("$id/$filename".hashCode().toLong() and 0x7fffffffL).coerceAtLeast(1L))
+                result += AudioTrack(stableId, title, artist, duration, Uri.parse(stream), "Internet Archive", license, "https://archive.org/details/${encodePath(id)}")
                 if (result.size >= 30) return@withContext result
             }
         }
