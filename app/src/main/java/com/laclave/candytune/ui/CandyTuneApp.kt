@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.laclave.candytune.AudioTrack
+import com.laclave.candytune.SearchKind
 import java.util.Locale
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -42,6 +43,8 @@ fun CandyTuneApp(
     onlineLoading: Boolean = false,
     onlineError: String? = null,
     selectedEngine: String = "Todos",
+    selectedSearchKind: SearchKind = SearchKind.TRACK,
+    onSelectSearchKind: (SearchKind) -> Unit = {},
     onSelectEngine: (String) -> Unit = {},
     playbackError: String? = null,
     onSearchOnline: (String) -> Unit = {},
@@ -70,7 +73,7 @@ fun CandyTuneApp(
                 when (selectedTab) {
                     "Biblioteca" -> LibraryScreen(audioTracks, hasAudioPermission, onRequestAudioPermission, onPlay = onPlayTrack)
                     "Videos" -> PlaceholderScreen("Videos", "Tus videos aparecerán acá cuando conectemos las fuentes compatibles.", Icons.Default.Videocam)
-                    "Buscar" -> OnlineScreen(onlineTracks, onlineLoading, onlineError, selectedEngine, onSelectEngine, onSearchOnline, onLoadMoreOnline, onPlayTrack)
+                    "Buscar" -> OnlineScreen(onlineTracks, onlineLoading, onlineError, selectedEngine, selectedSearchKind, onSelectSearchKind, onSelectEngine, onSearchOnline, onLoadMoreOnline, onPlayTrack)
                     else -> HomeScreen(onlineTracks, onlineLoading, onlineError, selectedEngine, onSelectEngine, onSearchOnline, onLoadMoreOnline, audioTracks, hasAudioPermission, onRequestAudioPermission, onPlay = onPlayTrack)
                 }
                 playbackError?.let { message -> Text("No se pudo reproducir: $message", color = Yellow, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) }
@@ -209,20 +212,61 @@ private val availableEngines = listOf("Todos", "Audius", "media.ccc.de", "PeerTu
     }
 }
 
-@Composable private fun OnlineScreen(tracks: List<AudioTrack>, loading: Boolean, error: String?, selectedEngine: String, onSelectEngine: (String) -> Unit, onSearch: (String) -> Unit, onLoadMore: () -> Unit, onPlay: (AudioTrack) -> Unit) {
+@Composable private fun OnlineScreen(tracks: List<AudioTrack>, loading: Boolean, error: String?, selectedEngine: String, selectedKind: SearchKind, onSelectKind: (SearchKind) -> Unit, onSelectEngine: (String) -> Unit, onSearch: (String) -> Unit, onLoadMore: () -> Unit, onOpen: (AudioTrack) -> Unit) {
     var query by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Spacer(Modifier.height(24.dp)); BrandHeader(); Spacer(Modifier.height(22.dp)); Text("Descubrí música online", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
-        Text("Audius · YouTube · YouTube Music · SoundCloud · Bandcamp · PeerTube · media.ccc.de", color = Color(0xFFC5B8D9), fontSize = 10.sp)
-        Text("Elegí un motor o combiná resultados de todos.", color = Color(0xFF9586A9), fontSize = 9.sp, lineHeight = 13.sp); Spacer(Modifier.height(8.dp)); EngineSelector(selectedEngine, onSelectEngine); Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth().height(52.dp).shadow(8.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Color(0xFF302344)).padding(start = 14.dp, end = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Search, null, tint = Aqua); Spacer(Modifier.width(10.dp)); BasicTextField(value = query, onValueChange = { query = it }, modifier = Modifier.weight(1f), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch(query) }), decorationBox = { inner -> if (query.isEmpty()) Text("Artista o canción", color = Color(0xFFA99BBE), fontSize = 13.sp); inner() }); IconButton(onClick = { onSearch(query) }) { Icon(Icons.Default.ArrowForward, "Buscar", tint = Pink) }
+    val kindOptions = listOf(SearchKind.TRACK, SearchKind.ARTIST, SearchKind.ALBUM, SearchKind.VIDEO, SearchKind.PLAYLIST)
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        Spacer(Modifier.height(20.dp)); BrandHeader(); Spacer(Modifier.height(18.dp))
+        Text("¿Qué querés encontrar?", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
+        Text("Buscá con una categoría y un motor; así evitamos mezclar temas, canales y listas.", color = Color(0xFFC5B8D9), fontSize = 11.sp, lineHeight = 16.sp)
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            kindOptions.forEach { kind ->
+                val picked = selectedKind == kind
+                Box(Modifier.shadow(if (picked) 6.dp else 2.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(if (picked) Brush.horizontalGradient(listOf(Pink, Purple)) else Brush.horizontalGradient(listOf(Color(0xFF302344), Color(0xFF302344)))).clickable { onSelectKind(kind) }.padding(horizontal = 13.dp, vertical = 9.dp)) {
+                    Text(kind.label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
-        Spacer(Modifier.height(12.dp)); if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Pink, trackColor = Color(0xFF4A355E))
-        if (error != null) Text("Fuentes con error: $error", color = Yellow, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
-        if (tracks.isNotEmpty()) Text("Resultados: " + tracks.groupingBy { it.source }.eachCount().entries.joinToString(" · ") { "${it.key}: ${it.value}" }, color = Aqua.copy(alpha = .9f), fontSize = 9.sp, modifier = Modifier.padding(vertical = 4.dp))
-        if (!loading && tracks.isEmpty() && error == null) Text("Todavía no hay resultados. Buscá un artista o tema.", color = Color(0xFFBFB2D1), fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) { items(tracks) { track -> TrackRow(track, track.title.hashCode(), onClick = { onPlay(track) }) }; item { if (tracks.isNotEmpty()) TextButton(onClick = onLoadMore, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text(if (loading) "Cargando…" else "Cargar más música", color = Aqua) } } }
+        Spacer(Modifier.height(11.dp)); EngineSelector(selectedEngine, onSelectEngine); Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth().height(54.dp).shadow(9.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Color(0xFF302344)).padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Search, null, tint = Aqua); Spacer(Modifier.width(10.dp))
+            BasicTextField(value = query, onValueChange = { query = it }, modifier = Modifier.weight(1f), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch(query) }), decorationBox = { inner -> if (query.isEmpty()) Text(when (selectedKind) { SearchKind.TRACK -> "Nombre de canción…"; SearchKind.ARTIST -> "Nombre del artista…"; SearchKind.ALBUM -> "Nombre del álbum…"; SearchKind.VIDEO -> "Tema o título del video…"; SearchKind.PLAYLIST -> "Nombre de playlist…" }, color = Color(0xFFA99BBE), fontSize = 12.sp); inner() })
+            IconButton(onClick = { onSearch(query) }, enabled = query.isNotBlank() && !loading) { Icon(Icons.Default.ArrowForward, "Buscar", tint = Pink) }
+        }
+        Spacer(Modifier.height(10.dp))
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Pink, trackColor = Color(0xFF4A355E))
+        if (error != null) Text("Algunos motores no respondieron: $error", color = Yellow, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(vertical = 7.dp))
+        if (tracks.isNotEmpty()) Text("${tracks.size} coincidencias · ordenadas por cercanía", color = Aqua.copy(alpha = .9f), fontSize = 10.sp, modifier = Modifier.padding(vertical = 6.dp))
+        if (!loading && tracks.isEmpty()) {
+            Box(Modifier.fillMaxWidth().padding(top = 14.dp).shadow(7.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Color(0xFF302344)).padding(16.dp)) {
+                Column { Text(if (error == null) "Todavía no hay coincidencias" else "No encontré resultados disponibles", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.height(5.dp)); Text("Probá una frase más corta o elegí un motor compatible con ${selectedKind.label.lowercase()}.", color = Color(0xFFC5B8D9), fontSize = 11.sp, lineHeight = 16.sp) }
+            }
+        }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.weight(1f).padding(top = 5.dp)) {
+            items(tracks, key = { "${it.source}:${it.id}:${it.kind}" }) { track ->
+                SearchResultCard(track, onClick = { onOpen(track) })
+            }
+            item { if (tracks.isNotEmpty()) TextButton(onClick = onLoadMore, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text(if (loading) "Cargando…" else "Ver más resultados", color = Aqua) } }
+        }
+    }
+}
+
+@Composable private fun SearchResultCard(track: AudioTrack, onClick: () -> Unit) {
+    val tint = when (track.kind) { SearchKind.TRACK -> Pink; SearchKind.ARTIST -> Aqua; SearchKind.ALBUM -> Yellow; SearchKind.VIDEO -> Purple; SearchKind.PLAYLIST -> Mint }
+    Row(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Color(0xFF2D203F)).clickable(onClick = onClick).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(54.dp).shadow(4.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(tint, Purple))), contentAlignment = Alignment.Center) {
+            SugarTexture(Modifier.matchParentSize(), track.title.hashCode())
+            Icon(when (track.kind) { SearchKind.TRACK -> Icons.Default.MusicNote; SearchKind.ARTIST -> Icons.Default.Person; SearchKind.ALBUM -> Icons.Default.Album; SearchKind.VIDEO -> Icons.Default.PlayCircle; SearchKind.PLAYLIST -> Icons.Default.QueueMusic }, null, tint = Color.White, modifier = Modifier.size(27.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(track.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (track.kind == SearchKind.TRACK || track.kind == SearchKind.VIDEO) track.artist else "${track.artist} · ${track.kind.label}", color = Color(0xFFC5B8D9), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${track.source}${track.licenseUrl?.let { " · ${licenseLabel(it)}" } ?: ""}", color = Aqua.copy(alpha = .88f), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (track.kind == SearchKind.TRACK) Text(formatDuration(track.durationMs), color = Color(0xFFA99BBE), fontSize = 10.sp, modifier = Modifier.padding(horizontal = 5.dp))
+        Icon(if (track.kind == SearchKind.TRACK) Icons.Default.PlayArrow else Icons.Default.OpenInNew, null, tint = Pink)
     }
 }
 

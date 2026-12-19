@@ -60,6 +60,44 @@ object OnlineCatalogRules {
         '/' !in filename && filename.lowercase(java.util.Locale.ROOT).endsWith(".mp3") &&
             (format.lowercase(java.util.Locale.ROOT).contains("mp3") || format.lowercase(java.util.Locale.ROOT).contains("mpeg"))
 
+
+    fun supportsSearchKind(engine: String, kind: SearchKind): Boolean = when (kind) {
+        SearchKind.TRACK -> true
+        SearchKind.ARTIST, SearchKind.ALBUM -> engine == "YouTube Music"
+        SearchKind.VIDEO -> engine == "YouTube" || engine == "YouTube Music"
+        SearchKind.PLAYLIST -> engine == "YouTube" || engine == "YouTube Music" || engine == "Bandcamp"
+    }
+
+    /** Rank close title/artist matches above loose token overlap; no fuzzy unrelated results first. */
+    fun relevanceScore(query: String, title: String, artist: String): Int {
+        val q = normalizeSearchText(query)
+        if (q.isBlank()) return 1
+        val t = normalizeSearchText(title)
+        val a = normalizeSearchText(artist)
+        if (t == q) return 1000
+        if (t.startsWith(q)) return 900
+        if (t.contains(q)) return 800
+        if (a == q) return 760
+        if (a.contains(q)) return 700
+        val tokens = q.split(' ').filter { it.length > 1 }.distinct()
+        if (tokens.isEmpty()) return 0
+        val combined = "$t $a"
+        val hits = tokens.count { it in combined }
+        if (hits != tokens.size) return 0
+        val titleHits = tokens.count { it in t }
+        val artistHits = tokens.count { it in a }
+        return 300 + (titleHits * 120) + (artistHits * 45)
+    }
+
+    fun normalizeSearchText(value: String): String = java.text.Normalizer.normalize(
+        value.lowercase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD
+    ).replace(Regex("\\p{Mn}+"), "").replace(Regex("[^a-z0-9]+"), " ").trim().replace(Regex("\\s+"), " ")
+
+    fun dedupeKey(track: AudioTrack): String = dedupeKey(track.kind, track.title, track.artist)
+
+    fun dedupeKey(kind: SearchKind, title: String, artist: String): String =
+        "${kind.name}:${normalizeSearchText(title)}:${normalizeSearchText(artist)}"
+
     fun genreClause(query: String): String {
         val normalized = query.lowercase(java.util.Locale.ROOT)
         val genres = when {

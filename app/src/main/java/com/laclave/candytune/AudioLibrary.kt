@@ -7,6 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+enum class SearchKind(val label: String) { TRACK("Canción"), ARTIST("Artista"), ALBUM("Álbum"), VIDEO("Video"), PLAYLIST("Playlist") }
+
 data class AudioTrack(
     val id: Long,
     val title: String,
@@ -15,7 +17,9 @@ data class AudioTrack(
     val uri: Uri,
     val source: String = "Este teléfono",
     val licenseUrl: String? = null,
-    val sourceUrl: String? = null
+    val sourceUrl: String? = null,
+    val kind: SearchKind = SearchKind.TRACK,
+    val imageUrl: String? = null
 )
 
 /** Reads audio metadata from the device's public MediaStore library. */

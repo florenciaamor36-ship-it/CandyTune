@@ -10,8 +10,8 @@
 - [x] Adaptadores existentes: Audius (API oficial), media.ccc.de (grabaciones de audio con licencia declarada y atribución), PeerTube (instancias públicas, filtro de licencia/audio según adaptador actual).
 - [x] Añadida integración NewPipe Extractor v0.27.1 GPL-3.0-or-later como motor seleccionable para YouTube Music, YouTube, SoundCloud y Bandcamp.
 - [x] Resolución del enlace seleccionado a una URL directa de audio/HLS/DASH antes de entregarla al reproductor Media3.
-- [ ] Compilación y tests CI de la integración NewPipe; resolver incompatibilidades de dependencias/build. Se elevó Kotlin a 2.5.0 para ser compatible con el metadato Kotlin usado por NewPipe Extractor v0.27.1. Pendiente nueva ejecución CI.
-- [ ] CI ya arranca emulador y pasa compilación/tests unitarios. La prueba YouTube Music busca resultados, pero resolución falló por bloqueo de Google a IP anónima de CI (`LOGIN_REQUIRED`, confirmación anti-bot); prueba añadida para Audius en el emulador. Sin pruebas exitosas end-to-end aún.
+- [x] Compilación y tests unitarios CI para la rama con recuperación DNS y NewPipe; emulador pasó prueba Audius búsqueda+buffer Media3 (2026-12-19).
+- [x] CI emulador: Audius encontró resultados y Media3 llegó a READY. YouTube Music devolvió resultados pero Google bloqueó resolución desde IP anónima CI; esa prueba queda omitida por bloqueo externo, no validada.
 - [ ] Prueba end-to-end de búsqueda/stream por motor en el teléfono Android real de Daniel (no reemplazada por emulador).
 - [ ] Resolver audio por cada item de la cola; el avance actual de NewPipe reproduce en cola de una sola pista mientras se construye la resolución por transición.
 - [ ] Sesión de medios/servicio en segundo plano, notificación y controles del sistema.
@@ -33,3 +33,11 @@
 
 - [ ] Recuperación DNS del sistema con respaldo Cloudflare DNS-over-HTTPS implementada para búsquedas, NewPipe y streams Media3. Tests unitarios cubren prioridad/fallback; falta validar en teléfono real con el DNS que falla. Usa Cloudflare solo al recibir UnknownHost del resolver del sistema.
 - [ ] Se mantiene NewPipe Extractor v0.27.1; la actualización a v0.27.2 se descartó porque usa metadatos Kotlin incompatibles con el compilador actual. El client ID de SoundCloud y la búsqueda requieren validación tras el cambio de DNS.
+
+## Búsqueda profesional por tipo (2026-12-19)
+- [x] Selector visible de Canción, Artista, Álbum, Video y Playlist; no mostrar en todos los motores tipos que la fuente no soporta.
+- [x] En resultados combinados deduplicar por tipo+título+artista, puntuar coincidencia exacta/frase/tokens, descartar resultados sin coincidencia con la consulta y ordenar por relevancia.
+- [x] Tarjetas tipadas; artistas/álbumes/videos/playlists abren el resultado original en vez de mandarlos al reproductor de audio.
+- [ ] Probar cada filtro con consultas reales en Android físico; YouTube Music/YouTube pueden exigir CAPTCHA/verificación para IPs anónimas.
+- [ ] Revisar que filtros devuelvan la taxonomía correcta de NewPipe para cada sitio (actual inicial: YouTube Music artistas/álbumes; YouTube videos/canales/listas).
+- [ ] Confirmar flujo del reproductor en el teléfono: audio audible, cola, pistas NewPipe siguientes, controles y red variable. CI verificó Audius hasta Media3 READY, no audio en parlantes ni validación de todo el reproductor.

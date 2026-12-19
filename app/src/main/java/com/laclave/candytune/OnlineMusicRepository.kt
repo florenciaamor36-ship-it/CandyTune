@@ -17,6 +17,9 @@ import okhttp3.dnsoverhttps.DnsOverHttps
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response as NewPipeResponse
@@ -102,14 +105,15 @@ class OnlineMusicRepository {
         "YouTube Music", "YouTube", "SoundCloud", "Bandcamp"
     )
 
-    suspend fun searchDetailed(query: String, page: Int = 1, engine: String = "Todos"): OnlineSearchResult = supervisorScope {
-        val selected = if (engine == "Todos") supportedEngines else listOf(engine).filter { it in supportedEngines }
+    suspend fun searchDetailed(query: String, page: Int = 1, engine: String = "Todos", kind: SearchKind = SearchKind.TRACK): OnlineSearchResult = supervisorScope {
+        val selected = (if (engine == "Todos") supportedEngines else listOf(engine).filter { it in supportedEngines })
+            .filter { OnlineCatalogRules.supportsSearchKind(it, kind) }
         val tasks = selected.map { name -> name to async {
             when (name) {
-                "Audius" -> searchAudius(query, page)
-                "media.ccc.de" -> searchCcc(query, page)
-                "PeerTube" -> searchPeerTube(query, page)
-                else -> searchWithNewPipe(name, query, page)
+                "Audius" -> if (kind == SearchKind.TRACK) searchAudius(query, page) else emptyList()
+                "media.ccc.de" -> if (kind == SearchKind.TRACK) searchCcc(query, page) else emptyList()
+                "PeerTube" -> if (kind == SearchKind.TRACK) searchPeerTube(query, page) else emptyList()
+                else -> searchWithNewPipe(name, query, page, kind)
             }
         } }
         val online = mutableListOf<AudioTrack>()
@@ -119,10 +123,16 @@ class OnlineMusicRepository {
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { failures.add("$name: ${e.message ?: "falló la consulta"}") }
         }
-        OnlineSearchResult(online, failures)
+        val ranked = online.asSequence()
+            .distinctBy(OnlineCatalogRules::dedupeKey)
+            .map { it to OnlineCatalogRules.relevanceScore(query, it.title, it.artist) }
+            .filter { query.isBlank() || it.second > 0 }
+            .sortedWith(compareByDescending<Pair<AudioTrack, Int>> { it.second }.thenBy { it.first.title.lowercase(java.util.Locale.ROOT) })
+            .map { it.first }.toList()
+        OnlineSearchResult(ranked, failures)
     }
 
-    suspend fun search(query: String, page: Int = 1, engine: String = "Todos"): List<AudioTrack> = searchDetailed(query, page, engine).tracks
+    suspend fun search(query: String, page: Int = 1, engine: String = "Todos", kind: SearchKind = SearchKind.TRACK): List<AudioTrack> = searchDetailed(query, page, engine, kind).tracks
 
     private val extractorLock = Any()
 
@@ -159,7 +169,7 @@ class OnlineMusicRepository {
         }
     }
 
-    private suspend fun searchWithNewPipe(engine: String, query: String, page: Int): List<AudioTrack> = withContext(Dispatchers.IO) {
+    private suspend fun searchWithNewPipe(engine: String, query: String, page: Int, kind: SearchKind): List<AudioTrack> = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext emptyList()
         initializeExtractor()
         val serviceName = when (engine) {
@@ -170,8 +180,21 @@ class OnlineMusicRepository {
         }
         val musicSearch = engine == "YouTube Music"
         val service = NewPipe.getService(serviceName)
-        val filters = if (musicSearch) listOf(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) else emptyList()
-        val handler = service.searchQHFactory.fromQuery(query, filters, "")
+        val filter = when {
+            musicSearch -> when (kind) {
+                SearchKind.TRACK -> YoutubeSearchQueryHandlerFactory.MUSIC_SONGS
+                SearchKind.ARTIST -> YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS
+                SearchKind.ALBUM -> YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS
+                SearchKind.VIDEO -> YoutubeSearchQueryHandlerFactory.MUSIC_VIDEOS
+                SearchKind.PLAYLIST -> YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS
+            }
+            else -> when (kind) {
+                SearchKind.TRACK, SearchKind.VIDEO -> YoutubeSearchQueryHandlerFactory.VIDEOS
+                SearchKind.ARTIST -> YoutubeSearchQueryHandlerFactory.CHANNELS
+                SearchKind.PLAYLIST, SearchKind.ALBUM -> YoutubeSearchQueryHandlerFactory.PLAYLISTS
+            }
+        }
+        val handler = service.searchQHFactory.fromQuery(query, listOf(filter), "")
         val firstPage = SearchInfo.getInfo(service, handler)
         var items = firstPage.relatedItems
         var token = firstPage.nextPage
@@ -181,19 +204,33 @@ class OnlineMusicRepository {
             items = next.items
             token = next.nextPage
         }
-        items.filterIsInstance<StreamInfoItem>().filter { it.url.startsWith("https://") }.take(20).map { item ->
+        items.asSequence().filter { it.url.startsWith("https://") }.mapNotNull { item ->
             val sourceLabel = when (engine) {
                 "YouTube Music" -> "YouTube Music"
                 "YouTube" -> "YouTube"
                 "SoundCloud" -> "SoundCloud"
                 else -> "Bandcamp"
             }
+            val resolvedKind = when (item) {
+                is StreamInfoItem -> if (kind == SearchKind.VIDEO) SearchKind.VIDEO else SearchKind.TRACK
+                is ChannelInfoItem -> SearchKind.ARTIST
+                is PlaylistInfoItem -> if (kind == SearchKind.ALBUM) SearchKind.ALBUM else SearchKind.PLAYLIST
+                else -> return@mapNotNull null
+            }
+            if (resolvedKind != kind) return@mapNotNull null
             val sourceUrl = item.url
             val rawId = ("$serviceName:$sourceUrl").hashCode().toLong()
             val trackId = -((rawId and 0x7fffffffL).coerceAtLeast(1L))
-            AudioTrack(trackId, item.name ?: "Sin título", item.uploaderName?.takeIf { it.isNotBlank() } ?: sourceLabel,
-                item.duration.coerceAtLeast(0L) * 1000L, Uri.parse(sourceUrl), sourceLabel, null, sourceUrl)
-        }
+            val stream = item as? StreamInfoItem
+            val artist = when (item) {
+                is StreamInfoItem -> item.uploaderName?.takeIf { it.isNotBlank() } ?: sourceLabel
+                is PlaylistInfoItem -> item.uploaderName?.takeIf { it.isNotBlank() } ?: sourceLabel
+                else -> sourceLabel
+            }
+            val durationMs = stream?.duration?.coerceAtLeast(0L)?.times(1000L) ?: 0L
+            val image = item.thumbnails.lastOrNull()?.url
+            AudioTrack(trackId, item.name ?: "Sin título", artist, durationMs, Uri.parse(sourceUrl), sourceLabel, null, sourceUrl, resolvedKind, image)
+        }.take(20).toList()
     }
 
     fun needsNewPipeResolution(track: AudioTrack): Boolean = track.source in NEWPIPE_SOURCE_LABELS

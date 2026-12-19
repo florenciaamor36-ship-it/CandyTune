@@ -2,6 +2,7 @@ package com.laclave.candytune
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -43,6 +44,8 @@ class MainActivity : ComponentActivity() {
                 onlineLoading = onlineLoading.value,
                 onlineError = onlineError.value,
                 selectedEngine = selectedEngine.value,
+                selectedSearchKind = selectedSearchKind.value,
+                onSelectSearchKind = { kind -> searchOnline(lastOnlineQuery, kind = kind) },
                 onSelectEngine = { engine -> searchOnline(lastOnlineQuery, engine = engine) },
                 playbackError = playbackError.value,
                 onSearchOnline = { query -> searchOnline(query) },
@@ -50,7 +53,7 @@ class MainActivity : ComponentActivity() {
                 hasAudioPermission = hasAudioPermission.value,
                 onRequestAudioPermission = { permissionLauncher.launch(permission) },
                 playback = playback.snapshot.value,
-                onPlayTrack = { track -> playTrack(track) },
+                onPlayTrack = { track -> if (track.kind == SearchKind.TRACK) playTrack(track) else openSource(track) },
                 onTogglePlayback = { playback.toggle() },
                 onNextTrack = { playback.next() },
                 onPreviousTrack = { playback.previous() },
@@ -79,18 +82,21 @@ class MainActivity : ComponentActivity() {
     private var onlinePage = 1
     private var lastOnlineQuery = ""
     private val selectedEngine = mutableStateOf("Todos")
-    private fun searchOnline(query: String, append: Boolean = false, engine: String = selectedEngine.value) {
+    private val selectedSearchKind = mutableStateOf(SearchKind.TRACK)
+    private fun searchOnline(query: String, append: Boolean = false, engine: String = selectedEngine.value, kind: SearchKind = selectedSearchKind.value) {
         if (append && onlineLoading.value) return
-        if (!append) { onlinePage = 1; lastOnlineQuery = query; onlineLibrary.value = emptyList(); selectedEngine.value = engine }
+        if (!append) { onlinePage = 1; lastOnlineQuery = query; onlineLibrary.value = emptyList(); selectedEngine.value = engine; selectedSearchKind.value = kind }
         else onlinePage++
         val requestedPage = onlinePage
+        val requestedEngine = selectedEngine.value
+        val requestedKind = selectedSearchKind.value
         searchJob?.cancel()
         onlineLoading.value = true
         val version = ++searchVersion
         onlineError.value = null
         searchJob = lifecycleScope.launch {
             try {
-                val result = onlineRepository.searchDetailed(if (append) lastOnlineQuery else query, requestedPage, selectedEngine.value)
+                val result = onlineRepository.searchDetailed(if (append) lastOnlineQuery else query, requestedPage, requestedEngine, requestedKind)
                 if (version == searchVersion) {
                     onlineLibrary.value = if (append) onlineLibrary.value + result.tracks else result.tracks
                     onlineError.value = result.failures.takeIf { it.isNotEmpty() }?.joinToString(" · ")
@@ -105,6 +111,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+
+    private fun openSource(track: AudioTrack) {
+        val link = track.sourceUrl ?: track.uri.toString()
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link))) }
+            .onFailure { playbackError.value = "No pude abrir el enlace de ${track.source}." }
+    }
 
     private fun playTrack(track: AudioTrack) {
         playbackError.value = null

@@ -68,6 +68,23 @@ class OnlineCatalogRulesTest {
         assertEquals(null, OnlineCatalogRules.cccLicense("CC license not specified"))
     }
 
+    @Test fun searchKindsOnlyUseEnginesThatReturnThatEntityType() {
+        assertTrue(OnlineCatalogRules.supportsSearchKind("YouTube Music", SearchKind.ARTIST))
+        assertTrue(OnlineCatalogRules.supportsSearchKind("YouTube Music", SearchKind.ALBUM))
+        assertTrue(OnlineCatalogRules.supportsSearchKind("YouTube", SearchKind.VIDEO))
+        assertFalse(OnlineCatalogRules.supportsSearchKind("Audius", SearchKind.ALBUM))
+        assertFalse(OnlineCatalogRules.supportsSearchKind("media.ccc.de", SearchKind.ARTIST))
+        assertFalse(OnlineCatalogRules.supportsSearchKind("SoundCloud", SearchKind.VIDEO))
+    }
+
+    @Test fun relevancePrioritizesExactTitleThenArtistAndDropsUnrelated() {
+        assertTrue(OnlineCatalogRules.relevanceScore("cumbia drive", "Cumbia Drive", "DJ Uno") > OnlineCatalogRules.relevanceScore("cumbia drive", "Cumbia Drive Remix", "DJ Dos"))
+        assertTrue(OnlineCatalogRules.relevanceScore("cumbia drive", "Automatico Remix", "Cumbia Drive") > 0)
+        assertEquals(0, OnlineCatalogRules.relevanceScore("cumbia drive", "Cumbia Live", "Random Band"))
+        assertEquals(0, OnlineCatalogRules.relevanceScore("cumbia drive", "Heavy Metal Live", "Random Band"))
+        assertEquals(OnlineCatalogRules.dedupeKey(SearchKind.TRACK, "Mi Tema", "Artista"), OnlineCatalogRules.dedupeKey(SearchKind.TRACK, "Mi Tema", "Artista"))
+    }
+
     @Test fun selectedEngineExcludesArchiveAndUnknownEngines() {
         val engines = listOf("Audius", "media.ccc.de", "PeerTube", "YouTube Music", "YouTube", "SoundCloud", "Bandcamp")
         assertTrue(engines.contains("YouTube Music"))
