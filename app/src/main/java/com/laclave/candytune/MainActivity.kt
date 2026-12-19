@@ -79,8 +79,8 @@ class MainActivity : ComponentActivity() {
         else onlinePage++
         val requestedPage = onlinePage
         searchJob?.cancel()
-        val version = ++searchVersion
         onlineLoading.value = true
+        val version = ++searchVersion
         onlineError.value = null
         searchJob = lifecycleScope.launch {
             runCatching { onlineRepository.search(if (append) lastOnlineQuery else query, requestedPage) }
