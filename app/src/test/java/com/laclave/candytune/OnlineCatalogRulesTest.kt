@@ -31,6 +31,17 @@ class OnlineCatalogRulesTest {
         assertEquals(null, OnlineCatalogRules.cccLicense("CC license not specified"))
     }
 
+    @Test fun peerTubeRequiresHttpsAudioOnlyAndPermittedLicense() {
+        assertTrue(OnlineCatalogRules.peerTubeAudioOnly(1, true, false, "https://cdn.example/audio.mp4"))
+        assertTrue(OnlineCatalogRules.peerTubeAudioOnly(2, true, false, "https://cdn.example/audio.mp4"))
+        assertTrue(OnlineCatalogRules.peerTubeAudioOnly(7, true, false, "https://cdn.example/audio.mp4"))
+        assertFalse(OnlineCatalogRules.peerTubeAudioOnly(9, true, false, "https://cdn.example/audio.mp4"))
+        assertFalse(OnlineCatalogRules.peerTubeAudioOnly(1, true, true, "https://cdn.example/video.mp4"))
+        assertFalse(OnlineCatalogRules.peerTubeAudioOnly(1, true, false, "http://cdn.example/audio.mp4"))
+        assertTrue(OnlineCatalogRules.peerTubeSearchUrl("https://peertube.tv", "music", 2)!!.contains("start=10"))
+        assertEquals(null, OnlineCatalogRules.peerTubeSearchUrl("https://bad.example/path", "music"))
+    }
+
     @Test fun searchUrlsSupportTrendingAndSearchPaging() {
         assertTrue(OnlineCatalogRules.audiusSearchUrl("ambient", 2).contains("query=ambient"))
         assertTrue(OnlineCatalogRules.audiusSearchUrl("ambient", 2).contains("offset=20"))
