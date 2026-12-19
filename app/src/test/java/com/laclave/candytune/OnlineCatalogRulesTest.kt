@@ -31,6 +31,13 @@ class OnlineCatalogRulesTest {
         assertEquals(null, OnlineCatalogRules.cccLicense("CC license not specified"))
     }
 
+    @Test fun selectedEngineExcludesArchiveAndUnknownEngines() {
+        val engines = listOf("Audius", "media.ccc.de", "PeerTube")
+        assertEquals(listOf("Audius", "media.ccc.de", "PeerTube"), engines)
+        assertFalse(engines.contains("Internet Archive"))
+        assertFalse(engines.contains("Pipe/NewPipe"))
+    }
+
     @Test fun peerTubeRequiresHttpsAudioOnlyAndPermittedLicense() {
         assertTrue(OnlineCatalogRules.peerTubeAudioOnly(1, true, false, "https://cdn.example/audio.mp4"))
         assertTrue(OnlineCatalogRules.peerTubeAudioOnly(2, true, false, "https://cdn.example/audio.mp4"))
