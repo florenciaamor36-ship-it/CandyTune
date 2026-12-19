@@ -9,7 +9,7 @@ App Android de **La Clave Argentina**. Prioridad acordada: **música online prim
 - Verificación externa de ambos servicios: IA devolvió resultados/licencia CC y un MP3 contestó `206 audio/mpeg`; Audius devolvió resultados oficiales y el stream de una pista contestó `206 audio/mpeg`. Esas pruebas de endpoint no demuestran todavía reproducción desde la app en un Android.
 - La versión online aún debe compilarse con CI y probarse en un teléfono Android real. No marcarla como funcional hasta verificar reproducción desde la app. No generar APK de prueba.
 
-Internet Archive declara licencias a nivel de registro: esto no es una auditoría independiente de derechos. Los motores PeerTube, Pipe/NewPipe, Bandcamp, SoundCloud, media.ccc.de, Jamendo y Audius aún no están integrados; todos requieren adaptadores separados y revisión de APIs, términos y atribución/licencias. Servidor personal también pendiente.
+Internet Archive declara licencias a nivel de registro: esto no es una auditoría independiente de derechos. PeerTube, Pipe/NewPipe, Bandcamp, SoundCloud, media.ccc.de y Jamendo siguen pendientes; requieren adaptadores separados y revisión de APIs, términos y atribución/licencias. Servidor personal también pendiente.
 
 ## Distribución
 No crear APK hasta tener funciones andando y verificadas en dispositivo. `applicationId` estable: `com.laclave.candytune`; antes de la primera APK preparar firma de publicación permanente y protegida, y conservarla para las actualizaciones.
