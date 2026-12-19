@@ -36,24 +36,30 @@ fun CandyTuneApp(
     audioTracks: List<AudioTrack> = emptyList(),
     hasAudioPermission: Boolean = false,
     onRequestAudioPermission: () -> Unit = {},
+    playback: com.laclave.candytune.PlaybackSnapshot = com.laclave.candytune.PlaybackSnapshot(),
     onPlayTrack: (AudioTrack) -> Unit = {},
-    onTogglePlayback: () -> Unit = {}
+    onTogglePlayback: () -> Unit = {},
+    onNextTrack: () -> Unit = {},
+    onPreviousTrack: () -> Unit = {},
+    onSeek: (Long) -> Unit = {},
+    onRefreshPlayback: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableStateOf("Inicio") }
-    var playing by remember { mutableStateOf(false) }
-    var currentTrack by remember { mutableStateOf<AudioTrack?>(null) }
+    LaunchedEffect(playback.track?.id, playback.playing) {
+        while (playback.playing) { kotlinx.coroutines.delay(500); onRefreshPlayback() }
+    }
     val background = Brush.verticalGradient(listOf(Color(0xFF281744), Color(0xFF171027), Deep))
     MaterialTheme(colorScheme = darkColorScheme(background = Deep, surface = Color(0xFF261B3D), primary = Pink)) {
         Box(Modifier.fillMaxSize().background(background)) {
             CandyBackdrop(Modifier.matchParentSize())
             Column(Modifier.fillMaxSize()) {
                 when (selectedTab) {
-                    "Biblioteca" -> LibraryScreen(audioTracks, hasAudioPermission, onRequestAudioPermission, onPlay = { track -> currentTrack = track; onPlayTrack(track); playing = true })
+                    "Biblioteca" -> LibraryScreen(audioTracks, hasAudioPermission, onRequestAudioPermission, onPlay = onPlayTrack)
                     "Videos" -> PlaceholderScreen("Videos", "Tus videos aparecerán acá cuando conectemos las fuentes compatibles.", Icons.Default.Videocam)
                     "Buscar" -> PlaceholderScreen("Buscar música", "La búsqueda por motores se incorpora después de validar sus APIs y condiciones.", Icons.Default.Search)
-                    else -> HomeScreen(audioTracks, hasAudioPermission, onRequestAudioPermission, onPlay = { track -> currentTrack = track; onPlayTrack(track); playing = true }, onDemoToggle = { playing = !playing; onTogglePlayback() })
+                    else -> HomeScreen(audioTracks, hasAudioPermission, onRequestAudioPermission, onPlay = onPlayTrack)
                 }
-                if (currentTrack != null) MiniPlayer(currentTrack!!, playing) { playing = !playing; onTogglePlayback() }
+                playback.track?.let { track -> MiniPlayer(track, playback, onTogglePlayback, onNextTrack, onPreviousTrack, onSeek) }
                 NavigationBar(containerColor = Color(0xF2191128), tonalElevation = 0.dp) {
                     listOf(Triple("Inicio", Icons.Default.Home, "Inicio"), Triple("Buscar", Icons.Default.Search, "Buscar"), Triple("Biblioteca", Icons.Default.LibraryMusic, "Biblioteca"), Triple("Videos", Icons.Default.Videocam, "Videos")).forEach { (label, icon, title) ->
                         NavigationBarItem(selected = selectedTab == label, onClick = { selectedTab = label }, icon = { Icon(icon, title) }, label = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Pink, selectedTextColor = Pink, unselectedIconColor = Color(0xFFA99BBE), unselectedTextColor = Color(0xFFA99BBE), indicatorColor = Color(0xFF4A285D)))
@@ -64,13 +70,13 @@ fun CandyTuneApp(
     }
 }
 
-@Composable private fun HomeScreen(audioTracks: List<AudioTrack>, hasPermission: Boolean, requestPermission: () -> Unit, onPlay: (AudioTrack) -> Unit, onDemoToggle: () -> Unit) {
+@Composable private fun HomeScreen(audioTracks: List<AudioTrack>, hasPermission: Boolean, requestPermission: () -> Unit, onPlay: (AudioTrack) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(24.dp)); BrandHeader(); Spacer(Modifier.height(23.dp))
         Text("¡Hola, estrella! ✨", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
         Text("¿Qué aventura escuchamos hoy?", color = Color(0xFFC5B8D9), fontSize = 14.sp)
         Spacer(Modifier.height(18.dp)); SearchPill(); Spacer(Modifier.height(20.dp))
-        FeaturedCard(onPlay = { if (audioTracks.isNotEmpty()) onPlay(audioTracks.first()) else if (!hasPermission) requestPermission() else onDemoToggle() })
+        FeaturedCard(onPlay = { if (audioTracks.isNotEmpty()) onPlay(audioTracks.first()) else if (!hasPermission) requestPermission() })
         Spacer(Modifier.height(24.dp)); Text("Tu mezcla mágica", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(13.dp)); LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(demoMixes) { mix -> MixCard(mix) { if (audioTracks.isNotEmpty()) onPlay(audioTracks.first()) else if (!hasPermission) requestPermission() } } }
         Spacer(Modifier.height(22.dp)); Row(verticalAlignment = Alignment.CenterVertically) { Text("Música de tu teléfono", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text("${audioTracks.size} pistas", color = Aqua, fontSize = 11.sp) }
@@ -169,8 +175,15 @@ fun CandyTuneApp(
 
 private fun formatDuration(duration: Long): String { val total = duration / 1000; return String.format(Locale.getDefault(), "%d:%02d", total / 60, total % 60) }
 
-@Composable private fun MiniPlayer(track: AudioTrack, playing: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).shadow(10.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Color(0xFF352548)).clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        GlossBadge("♪", listOf(Pink, Purple), Modifier.size(39.dp), 12); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text(track.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(track.artist, color = Aqua, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }; Icon(Icons.Default.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(12.dp)); Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Pink, modifier = Modifier.size(27.dp)); Spacer(Modifier.width(5.dp)); Icon(Icons.Default.SkipNext, null, tint = Color.White, modifier = Modifier.size(22.dp))
+@Composable private fun MiniPlayer(track: AudioTrack, playback: com.laclave.candytune.PlaybackSnapshot, onToggle: () -> Unit, onNext: () -> Unit, onPrevious: () -> Unit, onSeek: (Long) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).shadow(10.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Color(0xFF352548)).padding(horizontal = 11.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GlossBadge("♪", listOf(Pink, Purple), Modifier.size(39.dp), 12); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text(track.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(track.artist, color = Aqua, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            IconButton(onClick = onPrevious) { Icon(Icons.Default.SkipPrevious, null, tint = Color.White) }
+            IconButton(onClick = onToggle) { Icon(if (playback.playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Pink) }
+            IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, null, tint = Color.White) }
+        }
+        Slider(value = playback.positionMs.toFloat().coerceIn(0f, playback.durationMs.coerceAtLeast(1L).toFloat()), onValueChange = { onSeek(it.toLong()) }, valueRange = 0f..playback.durationMs.coerceAtLeast(1L).toFloat(), modifier = Modifier.fillMaxWidth().height(22.dp), colors = SliderDefaults.colors(thumbColor = Pink, activeTrackColor = Aqua, inactiveTrackColor = Color(0xFF604C72)))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(formatDuration(playback.positionMs), color = Color(0xFFBFB2D1), fontSize = 9.sp); Text(formatDuration(playback.durationMs), color = Color(0xFFBFB2D1), fontSize = 9.sp) }
     }
 }
