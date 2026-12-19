@@ -16,8 +16,17 @@ jobs:
           java-version: '17'
       - uses: android-actions/setup-android@v4
       - uses: gradle/actions/setup-gradle@v4
-      - name: Compile and run unit tests
-        run: chmod +x ./gradlew && ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest
+      - name: Compile and run unit tests (retry transient repository throttling)
+        run: |
+          chmod +x ./gradlew
+          for attempt in 1 2 3; do
+            ./gradlew --no-daemon --max-workers=2 testDebugUnitTest assembleDebug assembleDebugAndroidTest && exit 0
+            if [ "$attempt" -lt 3 ]; then
+              echo "Build attempt $attempt failed; waiting 25 seconds before retry"
+              sleep 25
+            fi
+          done
+          exit 1
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
