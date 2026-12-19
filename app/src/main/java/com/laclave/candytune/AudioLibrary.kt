@@ -3,13 +3,18 @@ package com.laclave.candytune
 import android.content.Context
 import android.provider.MediaStore
 import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 data class AudioTrack(
     val id: Long,
     val title: String,
     val artist: String,
     val durationMs: Long,
-    val uri: Uri
+    val uri: Uri,
+    val source: String = "Este teléfono",
+    val licenseUrl: String? = null
 )
 
 /** Reads audio metadata from the device's public MediaStore library. */
