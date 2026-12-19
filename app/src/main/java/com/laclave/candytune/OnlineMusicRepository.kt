@@ -17,8 +17,9 @@ class OnlineMusicRepository {
         val clean = query.trim().take(100)
         val licensed = ALLOWED_LICENSES.joinToString(" OR ") { "licenseurl:\"$it\"" }
         val words = clean.split(Regex("\\s+")).filter { it.isNotBlank() }
-        val searchTerms = words.joinToString(" AND ") { "(title:\"${escape(it)}\" OR creator:\"${escape(it)}\")" }
         val genre = OnlineCatalogRules.genreClause(clean)
+        val isGenreShortcut = genre.isNotEmpty() && words.size == 1
+        val searchTerms = if (isGenreShortcut) "" else words.joinToString(" AND ") { "(title:\"${escape(it)}\" OR creator:\"${escape(it)}\")" }
         val queryString = buildString {
             append("collection:netlabels AND mediatype:audio AND (").append(licensed).append(')')
             append(genre)
