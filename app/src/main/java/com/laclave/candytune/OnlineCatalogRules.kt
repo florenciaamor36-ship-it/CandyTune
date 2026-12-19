@@ -26,6 +26,16 @@ object OnlineCatalogRules {
         mimeType.lowercase(java.util.Locale.ROOT).startsWith("audio/") &&
             recordingUrl.startsWith("https://") && licenseUrl?.let { allowsLicense(it) } == true
 
+    fun peerTubeSearchUrl(instance: String, query: String, page: Int = 1): String? {
+        val host = instance.trim().removeSuffix("/")
+        if (!host.startsWith("https://") || host.substringAfter("https://").contains("/")) return null
+        val clean = query.trim().take(100)
+        return "$host/api/v1/search/videos?search=${java.net.URLEncoder.encode(clean, "UTF-8")}&count=10&start=${(page.coerceAtLeast(1) - 1) * 10}&nsfw=false"
+    }
+
+    fun peerTubeAudioOnly(licenceId: Int, hasAudio: Boolean, hasVideo: Boolean, fileUrl: String): Boolean =
+        licenceId in setOf(1, 2, 7) && hasAudio && !hasVideo && fileUrl.startsWith("https://")
+
     fun cccLicense(description: String): String? {
         val match = Regex("https?://creativecommons\\.org/(?:licenses/(?:by-sa|by)/(?:3\\.0|4\\.0)|publicdomain/zero/1\\.0)/?", RegexOption.IGNORE_CASE)
             .find(description) ?: return null
