@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
                 onlineLoading = onlineLoading.value,
                 onlineError = onlineError.value,
                 onSearchOnline = { query -> searchOnline(query) },
+                onLoadMoreOnline = { searchOnline(lastOnlineQuery, append = true) },
                 hasAudioPermission = hasAudioPermission.value,
                 onRequestAudioPermission = { permissionLauncher.launch(permission) },
                 playback = playback.snapshot.value,
@@ -70,14 +71,20 @@ class MainActivity : ComponentActivity() {
 
     private var searchJob: kotlinx.coroutines.Job? = null
     private var searchVersion = 0
-    private fun searchOnline(query: String) {
+    private var onlinePage = 1
+    private var lastOnlineQuery = ""
+    private fun searchOnline(query: String, append: Boolean = false) {
+        if (append && onlineLoading.value) return
+        if (!append) { onlinePage = 1; lastOnlineQuery = query; onlineLibrary.value = emptyList() }
+        else onlinePage++
+        val requestedPage = onlinePage
         searchJob?.cancel()
         val version = ++searchVersion
         onlineLoading.value = true
         onlineError.value = null
         searchJob = lifecycleScope.launch {
-            runCatching { onlineRepository.search(query) }
-                .onSuccess { onlineLibrary.value = it }
+            runCatching { onlineRepository.search(if (append) lastOnlineQuery else query, requestedPage) }
+                .onSuccess { page -> onlineLibrary.value = if (append) onlineLibrary.value + page else page }
                 .onFailure { error -> if (error !is kotlinx.coroutines.CancellationException) onlineError.value = error.message ?: "No se pudo consultar el catálogo online." }
             if (version == searchVersion) onlineLoading.value = false
         }
