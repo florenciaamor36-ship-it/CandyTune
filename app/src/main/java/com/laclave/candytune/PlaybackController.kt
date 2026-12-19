@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 
 data class PlaybackSnapshot(
@@ -19,11 +20,16 @@ class PlaybackController(context: Context) {
     val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext).build()
     val snapshot = mutableStateOf(PlaybackSnapshot())
     private var queue: List<AudioTrack> = emptyList()
+    var onError: ((String) -> Unit)? = null
 
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = publish()
         override fun onIsPlayingChanged(isPlaying: Boolean) = publish()
         override fun onPlaybackStateChanged(playbackState: Int) = publish()
+        override fun onPlayerError(error: PlaybackException) {
+            publish()
+            onError?.invoke("${error.errorCodeName}: ${error.message ?: "fuente no disponible"}")
+        }
     }
 
     init { player.addListener(listener) }
