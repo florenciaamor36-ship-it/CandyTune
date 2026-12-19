@@ -11,7 +11,7 @@
 - [x] Añadida integración NewPipe Extractor v0.27.1 GPL-3.0-or-later como motor seleccionable para YouTube Music, YouTube, SoundCloud y Bandcamp.
 - [x] Resolución del enlace seleccionado a una URL directa de audio/HLS/DASH antes de entregarla al reproductor Media3.
 - [ ] Compilación y tests CI de la integración NewPipe; resolver incompatibilidades de dependencias/build. Dos ejecuciones iniciales fallaron por nulabilidad Kotlin (la segunda ya no tenía el error de desugaring); se ajustó ahora el acceso nullable al URL del stream. Pendiente nueva ejecución CI.
-- [ ] Ejecutar prueba automatizada de búsqueda de YouTube Music, resolución de stream y buffering Media3 en emulador Android (workflow agregado; resultado pendiente).
+- [ ] Ejecutar prueba automatizada de búsqueda de YouTube Music, resolución de stream y buffering Media3 en emulador Android (primer intento no inició porque el runner no ofreció aceleración KVM; se añadió configuración sin ventana/SwiftShader y falta reintentar).
 - [ ] Prueba end-to-end de búsqueda/stream por motor en el teléfono Android real de Daniel (no reemplazada por emulador).
 - [ ] Resolver audio por cada item de la cola; el avance actual de NewPipe reproduce en cola de una sola pista mientras se construye la resolución por transición.
 - [ ] Sesión de medios/servicio en segundo plano, notificación y controles del sistema.

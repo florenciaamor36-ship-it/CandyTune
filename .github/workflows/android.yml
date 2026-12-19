@@ -25,6 +25,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: ./gradlew --no-daemon connectedDebugAndroidTest
       - name: Upload test APK
         uses: actions/upload-artifact@v4
