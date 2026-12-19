@@ -15,6 +15,22 @@ object OnlineCatalogRules {
 
     fun audiusPlayable(trackable: Boolean, available: Boolean, trackId: String): Boolean =
         trackable && available && trackId.isNotBlank() && trackId.all { it.isLetterOrDigit() || it == '-' || it == '_' }
+
+    fun cccSearchUrl(query: String, page: Int = 1): String {
+        val clean = query.trim().take(100)
+        val path = if (clean.isBlank()) "https://media.ccc.de/public/events/recent" else "https://media.ccc.de/public/events/search?q=${java.net.URLEncoder.encode(clean, "UTF-8")}"
+        return "$path&page=${page.coerceAtLeast(1)}"
+    }
+
+    fun cccAudio(mimeType: String, recordingUrl: String, licenseUrl: String?): Boolean =
+        mimeType.lowercase(java.util.Locale.ROOT).startsWith("audio/") &&
+            recordingUrl.startsWith("https://") && licenseUrl?.let { allowsLicense(it) } == true
+
+    fun cccLicense(description: String): String? {
+        val match = Regex("https?://creativecommons\\.org/(?:licenses/(?:by|by-sa)/(?:3\\.0|4\\.0)|publicdomain/zero/1\\.0)/", RegexOption.IGNORE_CASE)
+            .find(description) ?: return null
+        return match.value
+    }
     val allowedLicenses = setOf(
         "http://creativecommons.org/licenses/by/4.0/", "https://creativecommons.org/licenses/by/4.0/",
         "http://creativecommons.org/licenses/by-sa/4.0/", "https://creativecommons.org/licenses/by-sa/4.0/",
