@@ -4,7 +4,7 @@ Aplicación Android de **La Clave Argentina**. Prioridad: música online; biblio
 
 ## Motores
 
-El selector contempla `Todos` y fuentes individuales. Los adaptadores API existentes son Audius, PeerTube y media.ccc.de. NewPipe Extractor v0.27.1 agrega búsqueda y resolución de streams para YouTube/YouTube Music, SoundCloud y Bandcamp; también declara soporte para PeerTube y media.ccc.de. Los resultados que comparten fuente pueden venir por el adaptador API original o por NewPipe. Las fuentes externas pueden cambiar o bloquear peticiones; las búsquedas no garantizan derechos de uso ni disponibilidad permanente.
+El selector contempla `Todos` y fuentes individuales. Los adaptadores API existentes son Audius, PeerTube y media.ccc.de. NewPipe Extractor v0.27.2 agrega búsqueda y resolución de streams para YouTube/YouTube Music, SoundCloud y Bandcamp; también declara soporte para PeerTube y media.ccc.de. Los resultados que comparten fuente pueden venir por el adaptador API original o por NewPipe. Las fuentes externas pueden cambiar o bloquear peticiones; las búsquedas no garantizan derechos de uso ni disponibilidad permanente.
 
 La extracción de un enlace para intentar reproducirlo **no demuestra** que Media3 reproduzca cada combinación de formato/servicio o que funcione en todos los teléfonos. Verificar búsqueda, errores, atribución, audio en primer plano, cola y reproducción real en dispositivo sigue siendo obligatorio.
 
@@ -15,3 +15,6 @@ La extracción de un enlace para intentar reproducirlo **no demuestra** que Medi
 ## Licencias
 
 El proyecto y la obra combinada se licencian bajo GPL-3.0-or-later por incluir NewPipe Extractor. Ver `LICENSE` y `THIRD_PARTY_NOTICES.md`. La distribución de binarios requiere cumplir la licencia completa, incluida la entrega/oferta de código fuente correspondiente y avisos. Las dependencias transitivas también necesitan un inventario de licencias antes de distribución pública.
+
+
+Si el DNS del teléfono falla, CandyTune intenta una resolución de respaldo por DNS sobre HTTPS con Cloudflare solo para los nombres que fallan; esto comunica esos nombres de host a Cloudflare. El resto de tráfico sigue con HTTPS normal. La búsqueda online necesita conexión a Internet y los sitios pueden cambiar o bloquear sus extractores.

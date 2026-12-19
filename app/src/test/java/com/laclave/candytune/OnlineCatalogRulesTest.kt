@@ -3,9 +3,46 @@ package com.laclave.candytune
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import java.net.InetAddress
+import java.net.UnknownHostException
 import org.junit.Test
 
 class OnlineCatalogRulesTest {
+    @Test fun dnsUsesHttpsFallbackOnlyWhenSystemDnsFails() {
+        val expected = InetAddress.getByName("203.0.113.9")
+        var fallbackCalls = 0
+        val result = lookupWithFallback(
+            "catalog.example",
+            { _ -> listOf(expected) },
+            { _ -> fallbackCalls++; emptyList() }
+        )
+        assertEquals(listOf(expected), result)
+        assertEquals(0, fallbackCalls)
+    }
+
+    @Test fun dnsFallbackRecoversUnknownHost() {
+        val expected = InetAddress.getByName("203.0.113.10")
+        val result = lookupWithFallback(
+            "catalog.example",
+            { throw UnknownHostException("system DNS down") },
+            { listOf(expected) }
+        )
+        assertEquals(listOf(expected), result)
+    }
+
+    @Test fun dnsFallbackFailureKeepsBothCauses() {
+        val result = try {
+            lookupWithFallback(
+                "catalog.example",
+                { throw UnknownHostException("system DNS down") },
+                { throw java.io.IOException("DoH blocked") }
+            )
+            null
+        } catch (e: UnknownHostException) { e }
+        assertTrue(result?.message.orEmpty().contains("catalog.example"))
+        assertEquals(1, result?.suppressed?.size)
+    }
+
     @Test fun licenseAndArchiveFiltersRejectRestrictedCatalogItems() {
         assertTrue(OnlineCatalogRules.isAllowedAudio(listOf("netlabels"), "audio", "http://creativecommons.org/licenses/by/3.0/"))
         assertFalse(OnlineCatalogRules.isAllowedAudio(listOf("netlabels"), "audio", "https://creativecommons.org/licenses/by-nc/4.0/"))

@@ -7,14 +7,19 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.supervisorScope
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
+import java.net.UnknownHostException
+import java.net.InetAddress
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.dnsoverhttps.DnsOverHttps
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
-import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.downloader.Response as NewPipeResponse
 import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
@@ -23,6 +28,56 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
 /** Aggregates separate streaming search adapters for public music catalogs. */
 data class OnlineSearchResult(val tracks: List<AudioTrack>, val failures: List<String>)
+
+/** Shared HTTP + DNS behavior for API searches, NewPipe extraction and Media3 stream playback. */
+internal fun lookupWithFallback(
+    hostname: String,
+    systemLookup: (String) -> List<InetAddress>,
+    httpsLookup: (String) -> List<InetAddress>
+): List<InetAddress> = try {
+    systemLookup(hostname)
+} catch (systemDnsError: UnknownHostException) {
+    try { httpsLookup(hostname) }
+    catch (httpsDnsError: Exception) {
+        httpsDnsError.addSuppressed(systemDnsError)
+        throw UnknownHostException("No se pudo resolver $hostname con DNS del dispositivo ni con respaldo DNS-HTTPS: ${httpsDnsError.message}").also { it.initCause(httpsDnsError) }
+    }
+}
+
+internal object CandyTuneHttp {
+    /** Use Android's resolver first; if it fails, retry only that hostname over HTTPS DNS. */
+    private val fallbackDns: Dns by lazy {
+        val bootstrapDns = Dns { hostname ->
+            if (hostname.equals("cloudflare-dns.com", ignoreCase = true)) {
+                listOf(
+                    InetAddress.getByAddress(hostname, byteArrayOf(1, 1, 1, 1)),
+                    InetAddress.getByAddress(hostname, byteArrayOf(1, 0, 0, 1))
+                )
+            } else Dns.SYSTEM.lookup(hostname)
+        }
+        val bootstrapClient = OkHttpClient.Builder()
+            .dns(bootstrapDns)
+            .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+        val httpsDns = DnsOverHttps.Builder()
+            .client(bootstrapClient)
+            .url("https://cloudflare-dns.com/dns-query".toHttpUrl())
+            .build()
+        Dns { hostname ->
+            lookupWithFallback(hostname, Dns.SYSTEM::lookup) { failedHost -> httpsDns.lookup(failedHost) }
+        }
+    }
+
+    val client: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .dns(fallbackDns)
+            .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(25, java.util.concurrent.TimeUnit.SECONDS)
+            .followRedirects(true)
+            .build()
+    }
+}
 
 class OnlineMusicRepository {
     suspend fun searchAudius(query: String, page: Int = 1): List<AudioTrack> = withContext(Dispatchers.IO) {
@@ -68,28 +123,28 @@ class OnlineMusicRepository {
     suspend fun search(query: String, page: Int = 1, engine: String = "Todos"): List<AudioTrack> = searchDetailed(query, page, engine).tracks
 
     private val extractorLock = Any()
+
+    private val networkClient: OkHttpClient get() = CandyTuneHttp.client
+
     private val extractorDownloader = object : Downloader() {
-        override fun execute(request: Request): Response {
-            val connection = URL(request.url()).openConnection() as HttpURLConnection
-            connection.requestMethod = request.httpMethod()
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 20_000
-            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 CandyTune/0.1")
-            request.headers().forEach { (name, values) -> connection.setRequestProperty(name, values.joinToString(", ")) }
-            request.dataToSend()?.let { body ->
-                connection.doOutput = true
-                connection.outputStream.use { it.write(body) }
-            }
-            try {
-                val status = connection.responseCode
-                val responseBody = (if (status in 200..399) connection.inputStream else connection.errorStream)
-                    ?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() } ?: ""
-                val headers = mutableMapOf<String, List<String>>()
-                connection.headerFields.forEach { (name, values) ->
-                    if (name != null && values != null) headers[name] = values
-                }
-                return Response(status, connection.responseMessage ?: "", headers, responseBody, connection.url.toString())
-            } finally { connection.disconnect() }
+        override fun execute(request: Request): NewPipeResponse = executeHttp(
+            request.url(), request.httpMethod(), request.headers().mapValues { it.value.joinToString(", ") }, request.dataToSend()
+        )
+    }
+
+    private fun executeHttp(address: String, method: String, headers: Map<String, String>, body: ByteArray?): NewPipeResponse {
+        val requestBuilder = okhttp3.Request.Builder().url(address)
+        headers.forEach { (name, value) -> requestBuilder.header(name, value) }
+        val requestBody = body?.toRequestBody(null)
+        requestBuilder.method(method, when {
+            method.equals("GET", ignoreCase = true) || method.equals("HEAD", ignoreCase = true) -> null
+            requestBody != null -> requestBody
+            else -> ByteArray(0).toRequestBody(null)
+        })
+        networkClient.newCall(requestBuilder.build()).execute().use { response ->
+            val content = response.body?.string().orEmpty()
+            val responseHeaders = response.headers.toMultimap()
+            return NewPipeResponse(response.code, response.message, responseHeaders, content, response.request.url.toString())
         }
     }
 
@@ -217,17 +272,13 @@ class OnlineMusicRepository {
     }
 
     private fun getJson(address: String): JSONObject {
-        val connection = URL(address).openConnection() as HttpURLConnection
-        connection.connectTimeout = 12_000
-        connection.readTimeout = 18_000
-        connection.setRequestProperty("User-Agent", "CandyTune/0.1 (La Clave Argentina; online music catalog)")
-        connection.setRequestProperty("Accept", "application/json")
-        try {
-            val status = connection.responseCode
-            if (status !in 200..299) throw IOException("La fuente devolvió HTTP $status")
-            return connection.inputStream.bufferedReader(StandardCharsets.UTF_8).use { JSONObject(it.readText()) }
-        } finally {
-            connection.disconnect()
+        val request = okhttp3.Request.Builder().url(address)
+            .header("User-Agent", "CandyTune/0.1 (La Clave Argentina; online music catalog)")
+            .header("Accept", "application/json")
+            .get().build()
+        networkClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("La fuente devolvió HTTP ${response.code}")
+            return JSONObject(response.body?.string().orEmpty())
         }
     }
 
