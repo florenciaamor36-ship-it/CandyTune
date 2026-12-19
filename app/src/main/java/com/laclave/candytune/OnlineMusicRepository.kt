@@ -147,7 +147,9 @@ class OnlineMusicRepository {
         val sourceUrl = track.sourceUrl ?: throw IOException("Falta el enlace original del tema")
         val service = NewPipe.getServiceByUrl(sourceUrl)
         val info = StreamInfo.getInfo(service, sourceUrl)
-        val audio = info.audioStreams.filter { it.isUrl && it.url.startsWith("https://") }.maxByOrNull { it.averageBitrate }?.url
+        val audio = info.audioStreams.mapNotNull { stream ->
+            stream.url?.takeIf { stream.isUrl && it.startsWith("https://") }?.let { url -> stream to url }
+        }.maxByOrNull { it.first.averageBitrate }?.second
         val streamUrl = audio ?: info.hlsUrl?.takeIf { it.startsWith("https://") }
             ?: info.dashMpdUrl?.takeIf { it.startsWith("https://") }
             ?: throw IOException("El motor no devolvió una pista de audio disponible")
