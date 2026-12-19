@@ -18,7 +18,7 @@ class OnlineMusicRepository {
         val licensed = ALLOWED_LICENSES.joinToString(" OR ") { "licenseurl:\"$it\"" }
         val words = clean.split(Regex("\\s+")).filter { it.isNotBlank() }
         val searchTerms = words.joinToString(" AND ") { "(title:\"${escape(it)}\" OR creator:\"${escape(it)}\")" }
-        val genre = genreClause(clean)
+        val genre = OnlineCatalogRules.genreClause(clean)
         val queryString = buildString {
             append("collection:netlabels AND mediatype:audio AND (").append(licensed).append(')')
             append(genre)
@@ -39,22 +39,16 @@ class OnlineMusicRepository {
                 continue
             }
             val metadata = metadataRoot.optJSONObject("metadata") ?: continue
-            if (!metadata.optString("mediatype").equals("audio", ignoreCase = true)) continue
             val collections = metadata.optJSONArray("collection") ?: continue
-            var isNetlabels = false
-            for (j in 0 until collections.length()) {
-                if (collections.optString(j).equals("netlabels", ignoreCase = true)) isNetlabels = true
-            }
-            if (!isNetlabels) continue
+            val collectionNames = (0 until collections.length()).map { collections.optString(it) }
             val license = metadata.optString("licenseurl").trim().lowercase(Locale.ROOT)
-            if (license !in ALLOWED_LICENSES) continue
+            if (!OnlineCatalogRules.isAllowedAudio(collectionNames, metadata.optString("mediatype"), license)) continue
             val files = metadataRoot.optJSONArray("files") ?: continue
             for (j in 0 until files.length()) {
                 val file = files.optJSONObject(j) ?: continue
                 val filename = file.optString("name")
                 val format = file.optString("format").lowercase(Locale.ROOT)
-                if ('/' in filename || !filename.lowercase(Locale.ROOT).endsWith(".mp3")) continue
-                if (!format.contains("mp3") && !format.contains("mpeg")) continue
+                if (!OnlineCatalogRules.isPlayableMp3(filename, format)) continue
                 val title = file.optString("title").ifBlank { filename.substringBeforeLast('.').replace('_', ' ') }
                 val artist = file.optString("artist").ifBlank { metadata.optString("creator", "Artista desconocido") }
                 val duration = parseSeconds(file.optString("length")) * 1000L
