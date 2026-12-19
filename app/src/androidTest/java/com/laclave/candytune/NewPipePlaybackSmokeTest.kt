@@ -1,11 +1,13 @@
 package com.laclave.candytune
 
 import android.content.Context
+import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -55,11 +57,11 @@ class NewPipePlaybackSmokeTest {
         throw AssertionError("No Audius result reached Media3 READY. Last error: $lastFailure")
     }
 
-    private fun assertMedia3Ready(uri: android.net.Uri, source: String) {
+    private fun assertMedia3Ready(uri: Uri, source: String) {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val player = ExoPlayer.Builder(context).build()
         val ready = CountDownLatch(1)
         val failure = AtomicReference<String?>(null)
+        val playerRef = AtomicReference<ExoPlayer?>(null)
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) ready.countDown()
@@ -69,17 +71,31 @@ class NewPipePlaybackSmokeTest {
                 ready.countDown()
             }
         }
-        try {
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val player = ExoPlayer.Builder(context).build()
+            playerRef.set(player)
             player.addListener(listener)
             player.setMediaItem(MediaItem.fromUri(uri))
             player.prepare()
+        }
+
+        try {
             assertTrue("$source did not buffer within 35 seconds", ready.await(35, TimeUnit.SECONDS))
-            assertNotNull("$source could not open the extracted stream", player.playbackState.takeIf { it == Player.STATE_READY } ?: failure.get())
+            var playbackState = Player.STATE_IDLE
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                playbackState = playerRef.get()?.playbackState ?: Player.STATE_IDLE
+            }
+            assertNotNull("$source could not open the stream", playbackState.takeIf { it == Player.STATE_READY } ?: failure.get())
             assertTrue("$source stream error: ${failure.get()}", failure.get() == null)
-            assertTrue("$source player never reached READY", player.playbackState == Player.STATE_READY)
+            assertTrue("$source player never reached READY", playbackState == Player.STATE_READY)
         } finally {
-            player.removeListener(listener)
-            player.release()
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                playerRef.get()?.let { player ->
+                    player.removeListener(listener)
+                    player.release()
+                }
+            }
         }
     }
 }
