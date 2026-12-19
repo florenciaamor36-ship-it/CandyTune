@@ -83,10 +83,16 @@ class MainActivity : ComponentActivity() {
         val version = ++searchVersion
         onlineError.value = null
         searchJob = lifecycleScope.launch {
-            runCatching { onlineRepository.search(if (append) lastOnlineQuery else query, requestedPage) }
-                .onSuccess { page -> onlineLibrary.value = if (append) onlineLibrary.value + page else page }
-                .onFailure { error -> if (error !is kotlinx.coroutines.CancellationException) onlineError.value = error.message ?: "No se pudo consultar el catálogo online." }
-            if (version == searchVersion) onlineLoading.value = false
+            try {
+                val page = onlineRepository.search(if (append) lastOnlineQuery else query, requestedPage)
+                if (version == searchVersion) onlineLibrary.value = if (append) onlineLibrary.value + page else page
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (version == searchVersion) onlineError.value = error.message ?: "No se pudo consultar el catálogo online."
+            } finally {
+                if (version == searchVersion) onlineLoading.value = false
+            }
         }
     }
 
