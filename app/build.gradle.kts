@@ -41,7 +41,6 @@ dependencies {
     implementation("androidx.media3:media3-session:1.5.1")
     implementation("org.json:json:20240303")
     implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
