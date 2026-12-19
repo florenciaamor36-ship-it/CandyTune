@@ -2,6 +2,19 @@ package com.laclave.candytune
 
 /** Pure helpers for query construction and metadata filtering; no network access. */
 object OnlineCatalogRules {
+    fun audiusSearchUrl(query: String, page: Int = 1): String {
+        val offset = (page.coerceAtLeast(1) - 1) * 20
+        val clean = query.trim().take(100)
+        return if (clean.isBlank()) "https://api.audius.co/v1/tracks/trending?limit=20&offset=$offset"
+        else "https://api.audius.co/v1/tracks/search?query=${java.net.URLEncoder.encode(clean, "UTF-8")}&limit=20&offset=$offset"
+    }
+
+    fun audiusStream(trackId: String): String? =
+        trackId.takeIf { it.isNotBlank() && it.all { c -> c.isLetterOrDigit() || c == '-' || c == '_' } }
+            ?.let { "https://api.audius.co/v1/tracks/$it/stream" }
+
+    fun audiusPlayable(trackable: Boolean, available: Boolean, trackId: String): Boolean =
+        trackable && available && trackId.isNotBlank() && trackId.all { it.isLetterOrDigit() || it == '-' || it == '_' }
     val allowedLicenses = setOf(
         "http://creativecommons.org/licenses/by/4.0/", "https://creativecommons.org/licenses/by/4.0/",
         "http://creativecommons.org/licenses/by-sa/4.0/", "https://creativecommons.org/licenses/by-sa/4.0/",
