@@ -46,7 +46,7 @@ class PlaybackController(context: Context) {
 
     fun play(track: AudioTrack, allTracks: List<AudioTrack>) {
         // Only tracks are playable; metadata cards open their source page instead.
-        queue = allTracks.filter { it.kind == SearchKind.TRACK && it.source == track.source }
+        queue = allTracks.filter { OnlineCatalogRules.isPlayableQueueItem(it.kind, it.source, track.source) }
         if (queue.none { it.id == track.id }) queue = listOf(track)
         val safeIndex = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
         player.setMediaItems(queue.map { MediaItem.Builder().setMediaId(it.id.toString()).setUri(it.uri).build() }, safeIndex, 0L)

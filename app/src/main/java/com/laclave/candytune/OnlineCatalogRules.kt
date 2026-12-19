@@ -63,9 +63,10 @@ object OnlineCatalogRules {
 
     fun supportsSearchKind(engine: String, kind: SearchKind): Boolean = when (kind) {
         SearchKind.TRACK -> true
-        SearchKind.ARTIST, SearchKind.ALBUM -> engine == "YouTube Music"
+        SearchKind.ARTIST -> engine == "YouTube Music"
+        SearchKind.ALBUM -> engine == "YouTube Music"
         SearchKind.VIDEO -> engine == "YouTube" || engine == "YouTube Music"
-        SearchKind.PLAYLIST -> engine == "YouTube" || engine == "YouTube Music" || engine == "Bandcamp"
+        SearchKind.PLAYLIST -> engine == "YouTube" || engine == "YouTube Music"
     }
 
     /** Rank close title/artist matches above loose token overlap; no fuzzy unrelated results first. */
@@ -92,6 +93,9 @@ object OnlineCatalogRules {
     fun normalizeSearchText(value: String): String = java.text.Normalizer.normalize(
         value.lowercase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD
     ).replace(Regex("\\p{Mn}+"), "").replace(Regex("[^a-z0-9]+"), " ").trim().replace(Regex("\\s+"), " ")
+
+    fun isPlayableQueueItem(kind: SearchKind, source: String, selectedSource: String): Boolean =
+        kind == SearchKind.TRACK && source == selectedSource
 
     fun dedupeKey(track: AudioTrack): String = dedupeKey(track.kind, track.title, track.artist)
 

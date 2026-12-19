@@ -18,3 +18,7 @@ El proyecto y la obra combinada se licencian bajo GPL-3.0-or-later por incluir N
 
 
 Si el DNS del teléfono falla, CandyTune intenta una resolución de respaldo por DNS sobre HTTPS con Cloudflare solo para los nombres que fallan; esto comunica esos nombres de host a Cloudflare. El resto de tráfico sigue con HTTPS normal. La búsqueda online necesita conexión a Internet y los sitios pueden cambiar o bloquear sus extractores.
+
+
+## Búsqueda tipada
+La búsqueda separa canciones, artistas, álbumes, videos y playlists, y oculta los tipos no compatibles con el motor seleccionado. “Todos” deduplica y ordena coincidencias por relevancia de título/artista; no conserva resultados sin coincidencia con todos los términos de la consulta. Los elementos que son metadatos (artista/álbum/video/playlist) abren su página de origen; no se presentan como pistas reproducibles.

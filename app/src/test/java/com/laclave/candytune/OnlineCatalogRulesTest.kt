@@ -68,8 +68,15 @@ class OnlineCatalogRulesTest {
         assertEquals(null, OnlineCatalogRules.cccLicense("CC license not specified"))
     }
 
+    @Test fun playbackQueueRejectsMetadataCardsAndOtherEngines() {
+        assertTrue(OnlineCatalogRules.isPlayableQueueItem(SearchKind.TRACK, "Audius", "Audius"))
+        assertFalse(OnlineCatalogRules.isPlayableQueueItem(SearchKind.ALBUM, "YouTube Music", "YouTube Music"))
+        assertFalse(OnlineCatalogRules.isPlayableQueueItem(SearchKind.TRACK, "YouTube", "Audius"))
+    }
+
     @Test fun searchKindsOnlyUseEnginesThatReturnThatEntityType() {
         assertTrue(OnlineCatalogRules.supportsSearchKind("YouTube Music", SearchKind.ARTIST))
+        assertFalse(OnlineCatalogRules.supportsSearchKind("YouTube", SearchKind.ARTIST))
         assertTrue(OnlineCatalogRules.supportsSearchKind("YouTube Music", SearchKind.ALBUM))
         assertTrue(OnlineCatalogRules.supportsSearchKind("YouTube", SearchKind.VIDEO))
         assertFalse(OnlineCatalogRules.supportsSearchKind("Audius", SearchKind.ALBUM))

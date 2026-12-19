@@ -13,7 +13,7 @@
 - [x] Compilación y tests unitarios CI para la rama con recuperación DNS y NewPipe; emulador pasó prueba Audius búsqueda+buffer Media3 (2026-12-19).
 - [x] CI emulador: Audius encontró resultados y Media3 llegó a READY. YouTube Music devolvió resultados pero Google bloqueó resolución desde IP anónima CI; esa prueba queda omitida por bloqueo externo, no validada.
 - [ ] Prueba end-to-end de búsqueda/stream por motor en el teléfono Android real de Daniel (no reemplazada por emulador).
-- [ ] Resolver audio por cada item de la cola; el avance actual de NewPipe reproduce en cola de una sola pista mientras se construye la resolución por transición.
+- [ ] Cola NewPipe: se intentan resolver hasta 8 temas del mismo motor y se omiten los que fallen antes de crear la cola. Falta verificar transición y reproducción de varias pistas en Android físico.
 - [ ] Sesión de medios/servicio en segundo plano, notificación y controles del sistema.
 - [ ] Tendencias y sugerencias con fuente/fecha de actualización claramente visibles.
 - [ ] Confirmar términos y permisos de cada proveedor; no afirmar que licencia reportada por una plataforma verifica derechos de autor.

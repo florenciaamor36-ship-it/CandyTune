@@ -122,9 +122,27 @@ class MainActivity : ComponentActivity() {
         playbackError.value = null
         lifecycleScope.launch {
             try {
-                val readyTrack = track.copy(uri = onlineRepository.resolvePlaybackUri(track))
-                val queue = if (onlineRepository.needsNewPipeResolution(track)) listOf(readyTrack) else library.value + onlineLibrary.value
-                playback.play(readyTrack, queue)
+                if (onlineRepository.needsNewPipeResolution(track)) {
+                    // Extract each queue item before handing it to Media3; raw watch pages are not audio URLs.
+                    val candidates = (listOf(track) + onlineLibrary.value.filter {
+                        it.id != track.id && it.kind == SearchKind.TRACK && it.source == track.source
+                    }).take(8)
+                    val playable = mutableListOf<AudioTrack>()
+                    var firstFailure: Exception? = null
+                    for (candidate in candidates) {
+                        try {
+                            playable += candidate.copy(uri = onlineRepository.resolvePlaybackUri(candidate))
+                        } catch (error: Exception) {
+                            if (candidate.id == track.id) firstFailure = error
+                        }
+                    }
+                    val selected = playable.firstOrNull { it.id == track.id }
+                        ?: throw firstFailure ?: IllegalStateException("No pude preparar una pista reproducible para esta fuente.")
+                    playback.play(selected, playable)
+                } else {
+                    val queue = library.value + onlineLibrary.value.filter { it.kind == SearchKind.TRACK }
+                    playback.play(track, queue)
+                }
             } catch (error: Exception) {
                 playbackError.value = error.message ?: "No se pudo preparar el audio de esta fuente."
             }

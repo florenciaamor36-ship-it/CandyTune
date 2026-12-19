@@ -214,7 +214,7 @@ class OnlineMusicRepository {
             val resolvedKind = when (item) {
                 is StreamInfoItem -> if (kind == SearchKind.VIDEO) SearchKind.VIDEO else SearchKind.TRACK
                 is ChannelInfoItem -> SearchKind.ARTIST
-                is PlaylistInfoItem -> if (kind == SearchKind.ALBUM) SearchKind.ALBUM else SearchKind.PLAYLIST
+                is PlaylistInfoItem -> if (kind == SearchKind.ALBUM && musicSearch) SearchKind.ALBUM else SearchKind.PLAYLIST
                 else -> return@mapNotNull null
             }
             if (resolvedKind != kind) return@mapNotNull null
