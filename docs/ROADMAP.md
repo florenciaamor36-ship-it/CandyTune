@@ -10,7 +10,7 @@
 - [x] Adaptadores existentes: Audius (API oficial), media.ccc.de (grabaciones de audio con licencia declarada y atribución), PeerTube (instancias públicas, filtro de licencia/audio según adaptador actual).
 - [x] Añadida integración NewPipe Extractor v0.27.2 GPL-3.0-or-later como motor seleccionable para YouTube Music, YouTube, SoundCloud y Bandcamp.
 - [x] Resolución del enlace seleccionado a una URL directa de audio/HLS/DASH antes de entregarla al reproductor Media3.
-- [ ] Compilación y tests CI de la integración NewPipe; resolver incompatibilidades de dependencias/build. Dos ejecuciones iniciales fallaron por nulabilidad Kotlin (la segunda ya no tenía el error de desugaring); se ajustó ahora el acceso nullable al URL del stream. Pendiente nueva ejecución CI.
+- [ ] Compilación y tests CI de la integración NewPipe; resolver incompatibilidades de dependencias/build. Se elevó Kotlin a 2.5.0 para ser compatible con el metadato Kotlin usado por NewPipe Extractor v0.27.2. Pendiente nueva ejecución CI.
 - [ ] Ejecutar prueba automatizada de búsqueda de YouTube Music, resolución de stream y buffering Media3 en emulador Android (primer intento no inició porque el runner no ofreció aceleración KVM; el flujo ahora sube la APK de debug antes de intentar emulador, así un fallo de arranque no borra el artefacto de prueba; KVM se configura según guía del runner).
 - [ ] Prueba end-to-end de búsqueda/stream por motor en el teléfono Android real de Daniel (no reemplazada por emulador).
 - [ ] Resolver audio por cada item de la cola; el avance actual de NewPipe reproduce en cola de una sola pista mientras se construye la resolución por transición.
