@@ -32,8 +32,13 @@ class MainActivity : ComponentActivity() {
                 audioTracks = library.value,
                 hasAudioPermission = hasAudioPermission.value,
                 onRequestAudioPermission = { permissionLauncher.launch(permission) },
-                onPlayTrack = { playback.play(it) },
-                onTogglePlayback = { playback.toggle() }
+                playback = playback.snapshot.value,
+                onPlayTrack = { playback.play(it, library.value) },
+                onTogglePlayback = { playback.toggle() },
+                onNextTrack = { playback.next() },
+                onPreviousTrack = { playback.previous() },
+                onSeek = { playback.seekTo(it) },
+                onRefreshPlayback = { playback.refreshSnapshot() }
             )
         }
     }
