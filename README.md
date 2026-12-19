@@ -24,3 +24,7 @@ No generar APK de prueba. Antes de entregar APK, dejar lista una versión funcio
 ## Build
 
 Requiere Java 17 y Android SDK API 35. `./gradlew assembleDebug`. CI usa GitHub Actions; revisar estado en Actions. Ninguna compilación se considera verificada hasta que el job termine exitosamente.
+
+## Política de builds
+
+La integración continua ejecuta verificaciones y pruebas unitarias; no genera ni publica APK. La primera APK se reservará para cuando haya una versión funcional, comprobada y preparada para actualizar con el mismo identificador y firma estables.
