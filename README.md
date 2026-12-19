@@ -4,7 +4,7 @@ Aplicación Android de **La Clave Argentina**. Prioridad: música online; biblio
 
 ## Motores
 
-El selector contempla `Todos` y fuentes individuales. Los adaptadores API existentes son Audius, PeerTube y media.ccc.de. NewPipe Extractor v0.27.2 agrega búsqueda y resolución de streams para YouTube/YouTube Music, SoundCloud y Bandcamp; también declara soporte para PeerTube y media.ccc.de. Los resultados que comparten fuente pueden venir por el adaptador API original o por NewPipe. Las fuentes externas pueden cambiar o bloquear peticiones; las búsquedas no garantizan derechos de uso ni disponibilidad permanente.
+El selector contempla `Todos` y fuentes individuales. Los adaptadores API existentes son Audius, PeerTube y media.ccc.de. NewPipe Extractor v0.27.1 agrega búsqueda y resolución de streams para YouTube/YouTube Music, SoundCloud y Bandcamp; también declara soporte para PeerTube y media.ccc.de. Los resultados que comparten fuente pueden venir por el adaptador API original o por NewPipe. Las fuentes externas pueden cambiar o bloquear peticiones; las búsquedas no garantizan derechos de uso ni disponibilidad permanente.
 
 La extracción de un enlace para intentar reproducirlo **no demuestra** que Media3 reproduzca cada combinación de formato/servicio o que funcione en todos los teléfonos. Verificar búsqueda, errores, atribución, audio en primer plano, cola y reproducción real en dispositivo sigue siendo obligatorio.
 

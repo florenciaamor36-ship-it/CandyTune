@@ -145,7 +145,7 @@ fun CandyTuneApp(
     if (showSettings) AlertDialog(
         onDismissRequest = { showSettings = false },
         title = { Text("Ajustes de CandyTune") },
-        text = { Text("CandyTune integra NewPipe Extractor v0.27.2, © Team NewPipe, bajo GPL-3.0-or-later. En el selector: Audius, media.ccc.de, PeerTube, YouTube, YouTube Music, SoundCloud y Bandcamp. Internet Archive está excluido. La disponibilidad de cada fuente puede cambiar. Si falla el DNS del dispositivo, la app intenta resolver ese nombre con Cloudflare mediante DNS sobre HTTPS (Cloudflare recibe el nombre consultado). Licencia y créditos: abrí el código fuente de CandyTune.") },
+        text = { Text("CandyTune integra NewPipe Extractor v0.27.1, © Team NewPipe, bajo GPL-3.0-or-later. En el selector: Audius, media.ccc.de, PeerTube, YouTube, YouTube Music, SoundCloud y Bandcamp. Internet Archive está excluido. La disponibilidad de cada fuente puede cambiar. Si falla el DNS del dispositivo, la app intenta resolver ese nombre con Cloudflare mediante DNS sobre HTTPS (Cloudflare recibe el nombre consultado). Licencia y créditos: abrí el código fuente de CandyTune.") },
         confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Entendido") } },
         containerColor = Color(0xFF302344),
         titleContentColor = Color.White,
