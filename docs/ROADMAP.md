@@ -15,7 +15,8 @@
 - [x] Adapter media.ccc.de vía API pública de búsqueda: solo grabaciones de audio con URL HTTPS y CC BY/BY-SA/CC0 declarada en la descripción; guarda atribución a charla/fuente.
 - [x] UI fusiona resultados online; conserva fuente y licencia declarada cuando está disponible.
 - [x] Verificación externa de endpoints: IA MP3 `206 audio/mpeg`; Audius stream `206 audio/mpeg`; media.ccc.de respondió búsqueda de eventos y grabación `206`.
-- [ ] Compilar el estado de tres fuentes y probar búsqueda/reproducción end-to-end en teléfono Android real.
+- [x] Compilar el estado de tres fuentes y ejecutar pruebas unitarias en CI (run 50441869287, commit 0d4ea32398d94c7815020f7bf78a746782e1d9b9; no genera APK).
+- [ ] Probar búsqueda/reproducción end-to-end en teléfono Android real.
 - [ ] Seguir integrando fuentes online; verificar API, términos/licencias y estabilidad de cada adaptador.
 - [ ] Audio focus, servicio/controles del sistema y sesión de medios.
 
