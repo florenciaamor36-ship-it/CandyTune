@@ -13,6 +13,9 @@
 - [x] Adapter Netlabels de Internet Archive con licencia CC declarada revalidada en metadata y filtro MP3.
 - [x] Adapter Audius vía API oficial: trending/búsqueda, filtro `is_streamable`/`is_available`, stream oficial y paginación.
 - [x] Adapter media.ccc.de vía API pública de búsqueda: solo grabaciones de audio con URL HTTPS y CC BY/BY-SA/CC0 declarada en la descripción; guarda atribución a charla/fuente.
+- [x] Adapter PeerTube inicial: busca en instancias públicas; obtiene detalles de cada video y filtra archivos audio-only con licencias CC BY/BY-SA/CC0.
+- [x] Verificación externa de PeerTube: búsqueda federada encontró una pista CC BY; detalle confirmó archivo solo de audio y URL HTTPS que respondió HTTP 206 `video/mp4` (contenedor de audio-only).
+- [ ] Compilar estado de cuatro fuentes con CI y probar reproducción en Android real.
 - [x] UI fusiona resultados online; conserva fuente y licencia declarada cuando está disponible.
 - [x] Verificación externa de endpoints: IA MP3 `206 audio/mpeg`; Audius stream `206 audio/mpeg`; media.ccc.de respondió búsqueda de eventos y grabación `206`.
 - [x] Compilar el estado de tres fuentes y ejecutar pruebas unitarias en CI (run 50441869287, commit 0d4ea32398d94c7815020f7bf78a746782e1d9b9; no genera APK).
