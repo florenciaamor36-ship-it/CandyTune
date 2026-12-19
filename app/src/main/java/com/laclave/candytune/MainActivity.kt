@@ -42,6 +42,8 @@ class MainActivity : ComponentActivity() {
                 onlineTracks = onlineLibrary.value,
                 onlineLoading = onlineLoading.value,
                 onlineError = onlineError.value,
+                selectedEngine = selectedEngine.value,
+                onSelectEngine = { engine -> searchOnline(lastOnlineQuery, engine = engine) },
                 playbackError = playbackError.value,
                 onSearchOnline = { query -> searchOnline(query) },
                 onLoadMoreOnline = { searchOnline(lastOnlineQuery, append = true) },
@@ -76,9 +78,10 @@ class MainActivity : ComponentActivity() {
     private var searchVersion = 0
     private var onlinePage = 1
     private var lastOnlineQuery = ""
-    private fun searchOnline(query: String, append: Boolean = false) {
+    private val selectedEngine = mutableStateOf("Todos")
+    private fun searchOnline(query: String, append: Boolean = false, engine: String = selectedEngine.value) {
         if (append && onlineLoading.value) return
-        if (!append) { onlinePage = 1; lastOnlineQuery = query; onlineLibrary.value = emptyList() }
+        if (!append) { onlinePage = 1; lastOnlineQuery = query; onlineLibrary.value = emptyList(); selectedEngine.value = engine }
         else onlinePage++
         val requestedPage = onlinePage
         searchJob?.cancel()
@@ -87,7 +90,7 @@ class MainActivity : ComponentActivity() {
         onlineError.value = null
         searchJob = lifecycleScope.launch {
             try {
-                val result = onlineRepository.searchDetailed(if (append) lastOnlineQuery else query, requestedPage)
+                val result = onlineRepository.searchDetailed(if (append) lastOnlineQuery else query, requestedPage, selectedEngine.value)
                 if (version == searchVersion) {
                     onlineLibrary.value = if (append) onlineLibrary.value + result.tracks else result.tracks
                     onlineError.value = result.failures.takeIf { it.isNotEmpty() }?.joinToString(" · ")
