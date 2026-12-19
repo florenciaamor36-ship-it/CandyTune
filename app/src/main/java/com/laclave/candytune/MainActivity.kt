@@ -9,12 +9,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.laclave.candytune.ui.CandyTuneApp
 
 class MainActivity : ComponentActivity() {
     private val library = mutableStateOf<List<AudioTrack>>(emptyList())
+    private val onlineLibrary = mutableStateOf<List<AudioTrack>>(emptyList())
+    private val onlineLoading = mutableStateOf(false)
+    private val onlineError = mutableStateOf<String?>(null)
     private val hasAudioPermission = mutableStateOf(false)
     private lateinit var playback: PlaybackController
+    private val onlineRepository = OnlineMusicRepository()
 
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasAudioPermission.value = granted
@@ -27,13 +33,18 @@ class MainActivity : ComponentActivity() {
         val permission = audioPermission()
         hasAudioPermission.value = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
         if (hasAudioPermission.value) refreshLibrary()
+        searchOnline("")
         setContent {
             CandyTuneApp(
                 audioTracks = library.value,
+                onlineTracks = onlineLibrary.value,
+                onlineLoading = onlineLoading.value,
+                onlineError = onlineError.value,
+                onSearchOnline = { query -> searchOnline(query) },
                 hasAudioPermission = hasAudioPermission.value,
                 onRequestAudioPermission = { permissionLauncher.launch(permission) },
                 playback = playback.snapshot.value,
-                onPlayTrack = { playback.play(it, library.value) },
+                onPlayTrack = { track -> playback.play(track, library.value + onlineLibrary.value) },
                 onTogglePlayback = { playback.toggle() },
                 onNextTrack = { playback.next() },
                 onPreviousTrack = { playback.previous() },
@@ -55,6 +66,21 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshLibrary() {
         library.value = readAudioLibrary(this)
+    }
+
+    private var searchJob: kotlinx.coroutines.Job? = null
+    private var searchVersion = 0
+    private fun searchOnline(query: String) {
+        searchJob?.cancel()
+        val version = ++searchVersion
+        onlineLoading.value = true
+        onlineError.value = null
+        searchJob = lifecycleScope.launch {
+            runCatching { onlineRepository.search(query) }
+                .onSuccess { onlineLibrary.value = it }
+                .onFailure { error -> if (error !is kotlinx.coroutines.CancellationException) onlineError.value = error.message ?: "No se pudo consultar el catálogo online." }
+            if (version == searchVersion) onlineLoading.value = false
+        }
     }
 
     private fun audioPermission(): String = if (Build.VERSION.SDK_INT >= 33) {
