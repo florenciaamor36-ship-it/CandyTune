@@ -34,11 +34,47 @@ class OnlineMusicRepository {
         val audius = async { searchAudius(query, page) }
         val archive = async { searchArchive(query, page) }
         val ccc = async { searchCcc(query, page) }
+        val peerTube = async { searchPeerTube(query, page) }
         val online = mutableListOf<AudioTrack>()
         try { online.addAll(audius.await()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
         try { online.addAll(archive.await()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
         try { online.addAll(ccc.await()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+        try { online.addAll(peerTube.await()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
         online
+    }
+
+    suspend fun searchPeerTube(query: String, page: Int = 1, instances: List<String> = DEFAULT_PEERTUBE_INSTANCES): List<AudioTrack> = withContext(Dispatchers.IO) {
+        val result = mutableListOf<AudioTrack>()
+        for (instance in instances.take(3)) {
+            val searchUrl = OnlineCatalogRules.peerTubeSearchUrl(instance, query, page) ?: continue
+            try {
+                val root = getJson(searchUrl)
+                val videos = root.optJSONArray("data") ?: continue
+                for (i in 0 until videos.length()) {
+                    val video = videos.optJSONObject(i) ?: continue
+                    val uuid = video.optString("uuid")
+                    if (uuid.isBlank()) continue
+                    val detail = getJson("${instance.trimEnd('/')}/api/v1/videos/${encodePath(uuid)}")
+                    val licenceId = detail.optJSONObject("licence")?.optInt("id", -1) ?: -1
+                    val files = detail.optJSONArray("files") ?: continue
+                    for (j in 0 until files.length()) {
+                        val file = files.optJSONObject(j) ?: continue
+                        val fileUrl = file.optString("fileUrl")
+                        if (!OnlineCatalogRules.peerTubeAudioOnly(licenceId, file.optBoolean("hasAudio", false), file.optBoolean("hasVideo", true), fileUrl)) continue
+                        val artist = video.optJSONObject("account")?.optString("displayName")?.takeIf { it.isNotBlank() } ?: instance.removePrefix("https://")
+                        val sourceUrl = video.optString("url").takeIf { it.startsWith("https://") }
+                        val license = detail.optJSONObject("licence")?.optString("label")
+                        val rawId = video.optLong("id", uuid.hashCode().toLong())
+                        result.add(AudioTrack(-((rawId and 0x7fffffffL).coerceAtLeast(1L)), video.optString("name", "Sin título"), artist, video.optLong("duration", 0L) * 1000L, Uri.parse(fileUrl), "PeerTube", license, sourceUrl))
+                    }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                continue
+            }
+        }
+        result
     }
 
     suspend fun searchCcc(query: String, page: Int = 1): List<AudioTrack> = withContext(Dispatchers.IO) {
@@ -154,6 +190,7 @@ class OnlineMusicRepository {
     private fun escape(value: String): String = value.replace("\\", " ").replace("\"", " ").replace("\n", " ")
 
     companion object {
+        val DEFAULT_PEERTUBE_INSTANCES = listOf("https://peertube.tv", "https://framatube.org", "https://tube.tchncs.de")
         val ALLOWED_LICENSES = setOf(
             "http://creativecommons.org/licenses/by/4.0/", "https://creativecommons.org/licenses/by/4.0/",
             "http://creativecommons.org/licenses/by-sa/4.0/", "https://creativecommons.org/licenses/by-sa/4.0/",
