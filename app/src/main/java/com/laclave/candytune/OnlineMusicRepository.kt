@@ -14,6 +14,8 @@ import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 /** Aggregates separate streaming search adapters for public music catalogs. */
+data class OnlineSearchResult(val tracks: List<AudioTrack>, val failures: List<String>)
+
 class OnlineMusicRepository {
     suspend fun searchAudius(query: String, page: Int = 1): List<AudioTrack> = withContext(Dispatchers.IO) {
         val root = getJson(OnlineCatalogRules.audiusSearchUrl(query, page))
@@ -30,18 +32,24 @@ class OnlineMusicRepository {
             AudioTrack(-((trackId.hashCode().toLong() and 0x7fffffffL).coerceAtLeast(1L)), item.optString("title", "Sin título"), artist, durationMs, uri, "Audius", item.optString("license").takeIf { it.isNotBlank() }, sourceUrl)
         }
     }
-    suspend fun search(query: String, page: Int = 1): List<AudioTrack> = supervisorScope {
-        val audius = async { searchAudius(query, page) }
-        val archive = async { searchArchive(query, page) }
-        val ccc = async { searchCcc(query, page) }
-        val peerTube = async { searchPeerTube(query, page) }
+    suspend fun searchDetailed(query: String, page: Int = 1): OnlineSearchResult = supervisorScope {
+        val tasks = listOf(
+            "Audius" to async { searchAudius(query, page) },
+            "Internet Archive" to async { searchArchive(query, page) },
+            "media.ccc.de" to async { searchCcc(query, page) },
+            "PeerTube" to async { searchPeerTube(query, page) }
+        )
         val online = mutableListOf<AudioTrack>()
-        try { online.addAll(audius.await()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
-        try { online.addAll(archive.await()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
-        try { online.addAll(ccc.await()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
-        try { online.addAll(peerTube.await()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
-        online
+        val failures = mutableListOf<String>()
+        tasks.forEach { (name, deferred) ->
+            try { online.addAll(deferred.await()) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { failures.add("$name: ${e.message ?: "falló la consulta"}") }
+        }
+        OnlineSearchResult(online, failures)
     }
+
+    suspend fun search(query: String, page: Int = 1): List<AudioTrack> = searchDetailed(query, page).tracks
 
     suspend fun searchPeerTube(query: String, page: Int = 1, instances: List<String> = DEFAULT_PEERTUBE_INSTANCES): List<AudioTrack> = withContext(Dispatchers.IO) {
         val result = mutableListOf<AudioTrack>()
