@@ -32,10 +32,11 @@ class OnlineCatalogRulesTest {
     }
 
     @Test fun selectedEngineExcludesArchiveAndUnknownEngines() {
-        val engines = listOf("Audius", "media.ccc.de", "PeerTube")
-        assertEquals(listOf("Audius", "media.ccc.de", "PeerTube"), engines)
+        val engines = listOf("Audius", "media.ccc.de", "PeerTube", "YouTube Music", "YouTube", "SoundCloud", "Bandcamp")
+        assertTrue(engines.contains("YouTube Music"))
+        assertTrue(engines.contains("SoundCloud"))
+        assertTrue(engines.contains("Bandcamp"))
         assertFalse(engines.contains("Internet Archive"))
-        assertFalse(engines.contains("Pipe/NewPipe"))
     }
 
     @Test fun peerTubeRequiresHttpsAudioOnlyAndPermittedLicense() {

@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
                 hasAudioPermission = hasAudioPermission.value,
                 onRequestAudioPermission = { permissionLauncher.launch(permission) },
                 playback = playback.snapshot.value,
-                onPlayTrack = { track -> playbackError.value = null; playback.play(track, library.value + onlineLibrary.value) },
+                onPlayTrack = { track -> playTrack(track) },
                 onTogglePlayback = { playback.toggle() },
                 onNextTrack = { playback.next() },
                 onPreviousTrack = { playback.previous() },
@@ -101,6 +101,20 @@ class MainActivity : ComponentActivity() {
                 if (version == searchVersion) onlineError.value = error.message ?: "No se pudo consultar el catálogo online."
             } finally {
                 if (version == searchVersion) onlineLoading.value = false
+            }
+        }
+    }
+
+
+    private fun playTrack(track: AudioTrack) {
+        playbackError.value = null
+        lifecycleScope.launch {
+            try {
+                val readyTrack = track.copy(uri = onlineRepository.resolvePlaybackUri(track))
+                val queue = if (onlineRepository.needsNewPipeResolution(track)) listOf(readyTrack) else library.value + onlineLibrary.value
+                playback.play(readyTrack, queue)
+            } catch (error: Exception) {
+                playbackError.value = error.message ?: "No se pudo preparar el audio de esta fuente."
             }
         }
     }

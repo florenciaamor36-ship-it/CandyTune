@@ -95,7 +95,7 @@ fun CandyTuneApp(
         Text("¿Qué aventura escuchamos hoy?", color = Color(0xFFC5B8D9), fontSize = 14.sp)
         Spacer(Modifier.height(18.dp)); OnlineSearchField(onSearchOnline); Spacer(Modifier.height(18.dp))
         FeaturedCard(onPlay = { if (onlineTracks.isNotEmpty()) onPlay(onlineTracks.first()) else onSearchOnline("") })
-        Spacer(Modifier.height(24.dp)); Row(verticalAlignment = Alignment.CenterVertically) { Text("Música online", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text("3 MOTORES EN CÓDIGO", color = Aqua, fontSize = 8.sp, fontWeight = FontWeight.Bold) }
+        Spacer(Modifier.height(24.dp)); Row(verticalAlignment = Alignment.CenterVertically) { Text("Música online", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text("${onlineTracks.map { it.source }.distinct().size} FUENTES CON RESULTADOS", color = Aqua, fontSize = 8.sp, fontWeight = FontWeight.Bold) }
         EngineSelector(selectedEngine, onSelectEngine); Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(listOf("Pop", "Rock", "Jazz", "Electrónica", "Clásica")) { genre -> GenreChip(genre) { onSearchOnline(genre) } } }; Spacer(Modifier.height(6.dp))
         Text("Resultados online: ${onlineTracks.size}" + if (onlineTracks.isNotEmpty()) " · " + onlineTracks.groupingBy { it.source }.eachCount().entries.joinToString(" · ") { "${it.key}: ${it.value}" } else "", color = Aqua.copy(alpha = .9f), fontSize = 9.sp, modifier = Modifier.padding(vertical = 4.dp))
@@ -145,7 +145,7 @@ fun CandyTuneApp(
     if (showSettings) AlertDialog(
         onDismissRequest = { showSettings = false },
         title = { Text("Ajustes de CandyTune") },
-        text = { Text("Motores online incluidos en el código: Audius, media.ccc.de y PeerTube. Internet Archive está excluido a pedido del usuario. Pipe/NewPipe y otros motores siguen pendientes. La app aún está en prueba; si una pista no reproduce, informanos el nombre y la fuente que aparece en la lista.") },
+        text = { Text("CandyTune integra NewPipe Extractor v0.27.1, © Team NewPipe, bajo GPL-3.0-or-later. En el selector: Audius, media.ccc.de, PeerTube, YouTube, YouTube Music, SoundCloud y Bandcamp. Internet Archive está excluido. La disponibilidad de cada fuente puede cambiar. Licencia y créditos: abrí el código fuente de CandyTune.") },
         confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Entendido") } },
         containerColor = Color(0xFF302344),
         titleContentColor = Color.White,
@@ -178,7 +178,7 @@ fun CandyTuneApp(
     Box(Modifier.size(39.dp).shadow(6.dp, CircleShape).background(Color(0xFF302344), CircleShape), contentAlignment = Alignment.Center) { Icon(icon, desc, tint = Color.White, modifier = Modifier.size(19.dp)) }
 }
 
-private val availableEngines = listOf("Todos", "Audius", "media.ccc.de", "PeerTube")
+private val availableEngines = listOf("Todos", "Audius", "media.ccc.de", "PeerTube", "YouTube Music", "YouTube", "SoundCloud", "Bandcamp")
 
 @Composable private fun EngineSelector(selected: String, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
@@ -213,8 +213,8 @@ private val availableEngines = listOf("Todos", "Audius", "media.ccc.de", "PeerTu
     var query by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(24.dp)); BrandHeader(); Spacer(Modifier.height(22.dp)); Text("Descubrí música online", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
-        Text("Audius + media.ccc.de + PeerTube", color = Color(0xFFC5B8D9), fontSize = 11.sp)
-        Text("Elegí un motor o buscá en todos. Pipe/NewPipe y otros quedan pendientes de integración.", color = Color(0xFF9586A9), fontSize = 9.sp, lineHeight = 13.sp); Spacer(Modifier.height(8.dp)); EngineSelector(selectedEngine, onSelectEngine); Spacer(Modifier.height(8.dp))
+        Text("Audius · YouTube · YouTube Music · SoundCloud · Bandcamp · PeerTube · media.ccc.de", color = Color(0xFFC5B8D9), fontSize = 10.sp)
+        Text("Elegí un motor o combiná resultados de todos.", color = Color(0xFF9586A9), fontSize = 9.sp, lineHeight = 13.sp); Spacer(Modifier.height(8.dp)); EngineSelector(selectedEngine, onSelectEngine); Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().height(52.dp).shadow(8.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Color(0xFF302344)).padding(start = 14.dp, end = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Search, null, tint = Aqua); Spacer(Modifier.width(10.dp)); BasicTextField(value = query, onValueChange = { query = it }, modifier = Modifier.weight(1f), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch(query) }), decorationBox = { inner -> if (query.isEmpty()) Text("Artista o canción", color = Color(0xFFA99BBE), fontSize = 13.sp); inner() }); IconButton(onClick = { onSearch(query) }) { Icon(Icons.Default.ArrowForward, "Buscar", tint = Pink) }
         }

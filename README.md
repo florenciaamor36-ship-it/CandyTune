@@ -1,17 +1,17 @@
 # CandyTune
 
-App Android de **La Clave Argentina**. Prioridad acordada: **música online primero**, biblioteca del teléfono secundaria y videos en una sección aparte.
+Aplicación Android de **La Clave Argentina**. Prioridad: música online; biblioteca local secundaria; video como sección separada. Internet Archive no está incluido.
 
-## Estado del código
-- Internet Archive Netlabels: filtra ítems de audio con licencia CC declarada (BY/BY-SA/CC0) revalidada en metadata; reproduce MP3 en streaming.
-- Audius: adaptador contra la API oficial, carga trending al inicio y permite buscar; usa solo pistas que la API marca disponibles y streamables, llama al endpoint oficial de stream y respeta paginación.
-- media.ccc.de: búsqueda de eventos/grabaciones; solo añade grabaciones de audio si existe URL HTTPS y la descripción declara una licencia CC BY/BY-SA/CC0 permitida, preservando enlace a la charla.
-- PeerTube: búsqueda federada en instancias públicas, reconsulta detalles por instancia, añade solo archivos separados audio-only y licencias CC BY/BY-SA/CC0; no incluye videos ni licencias restrictivas.
-- Inicio carga música online y permite búsqueda por texto/géneros; Buscar combina resultados de los cuatro motores con etiqueta de fuente y carga más resultados. La biblioteca del teléfono se mantiene como alternativa separada.
-- Verificación externa: IA devolvió resultados/licencia CC y MP3 `206 audio/mpeg`; Audius devolvió pistas y stream `206 audio/mpeg`; media.ccc.de devolvió búsqueda y audio grabado `206`. Las pruebas de endpoint no demuestran reproducción end-to-end desde CandyTune en Android.
-- La versión de cuatro fuentes está en integración; compilar y probar las búsquedas en CI antes de considerarla validada. Sigue pendiente probar reproducción end-to-end desde la app en un Android real. No generar APK de prueba.
+## Motores
 
-Internet Archive y media.ccc.de declaran licencias en sus metadatos/descripciones; no es una auditoría independiente de derechos. Pipe/NewPipe, Bandcamp, SoundCloud y Jamendo siguen pendientes; requieren adaptadores separados y revisión de APIs, términos y atribución/licencias. El adaptador PeerTube también debe verificarse en CI y en dispositivo. Servidor personal también pendiente.
+El selector contempla `Todos` y fuentes individuales. Los adaptadores API existentes son Audius, PeerTube y media.ccc.de. NewPipe Extractor v0.27.1 agrega búsqueda y resolución de streams para YouTube/YouTube Music, SoundCloud y Bandcamp; también declara soporte para PeerTube y media.ccc.de. Los resultados que comparten fuente pueden venir por el adaptador API original o por NewPipe. Las fuentes externas pueden cambiar o bloquear peticiones; las búsquedas no garantizan derechos de uso ni disponibilidad permanente.
 
-## Distribución
-No crear APK hasta tener funciones andando y verificadas en dispositivo. `applicationId` estable: `com.laclave.candytune`; antes de la primera APK preparar firma de publicación permanente y protegida, y conservarla para las actualizaciones.
+La extracción de un enlace para intentar reproducirlo **no demuestra** que Media3 reproduzca cada combinación de formato/servicio o que funcione en todos los teléfonos. Verificar búsqueda, errores, atribución, audio en primer plano, cola y reproducción real en dispositivo sigue siendo obligatorio.
+
+## Desarrollo y verificación
+
+`./gradlew testDebugUnitTest assembleDebug` ejecuta tests y crea un APK debug de prueba. Un build o test verde no equivale a una validación end-to-end en un teléfono Android. No hay APK de distribución en este repo. Antes de distribución: probar dispositivos reales, resolver audio en cola/segundo plano/controles multimedia, publicar código fuente correspondiente y revisar todas las licencias y avisos de dependencias; definir identidad/firma estable.
+
+## Licencias
+
+El proyecto y la obra combinada se licencian bajo GPL-3.0-or-later por incluir NewPipe Extractor. Ver `LICENSE` y `THIRD_PARTY_NOTICES.md`. La distribución de binarios requiere cumplir la licencia completa, incluida la entrega/oferta de código fuente correspondiente y avisos. Las dependencias transitivas también necesitan un inventario de licencias antes de distribución pública.

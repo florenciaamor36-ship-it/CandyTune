@@ -6,6 +6,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 
 data class PlaybackSnapshot(
     val track: AudioTrack? = null,
@@ -17,7 +20,16 @@ data class PlaybackSnapshot(
 
 /** App-scoped local playback queue backed by Media3 ExoPlayer. */
 class PlaybackController(context: Context) {
-    val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext).build()
+    private val appContext = context.applicationContext
+    private val httpFactory = DefaultHttpDataSource.Factory()
+        .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 CandyTune/0.1")
+        .setConnectTimeoutMs(15_000)
+        .setReadTimeoutMs(25_000)
+    private val mediaSourceFactory = DefaultMediaSourceFactory(appContext)
+        .setDataSourceFactory(DefaultDataSource.Factory(appContext, httpFactory))
+    val player: ExoPlayer = ExoPlayer.Builder(appContext)
+        .setMediaSourceFactory(mediaSourceFactory)
+        .build()
     val snapshot = mutableStateOf(PlaybackSnapshot())
     private var queue: List<AudioTrack> = emptyList()
     var onError: ((String) -> Unit)? = null

@@ -1,40 +1,29 @@
 # Roadmap
 
-## Prioridad acordada
-- Principal: música online y búsqueda por fuentes online.
-- Secundaria: biblioteca y reproducción de archivos del teléfono.
-- Video como sección secundaria.
+## Prioridad
+- Principal: catálogo online, recomendaciones/tendencias y búsqueda por fuente o con resultados combinados.
+- Secundaria: biblioteca y reproducción de audio local.
+- Video, función separada y secundaria.
+- Internet Archive excluido por pedido explícito.
 
-## Fase 0 — Identidad
-- [x] App Android: CandyTune, La Clave Argentina.
-- [x] Repo separado. Estética candy en evolución; la maqueta no se considera aprobada.
+## Motores e integración
+- [x] Adaptadores existentes: Audius (API oficial), media.ccc.de (grabaciones de audio con licencia declarada y atribución), PeerTube (instancias públicas, filtro de licencia/audio según adaptador actual).
+- [x] Añadida integración NewPipe Extractor v0.27.1 GPL-3.0-or-later como motor seleccionable para YouTube Music, YouTube, SoundCloud y Bandcamp.
+- [x] Resolución del enlace seleccionado a una URL directa de audio/HLS/DASH antes de entregarla al reproductor Media3.
+- [ ] Compilación y tests CI de la integración NewPipe; resolver incompatibilidades de dependencias/build.
+- [ ] Prueba end-to-end de búsqueda/stream por motor en Android real (no verificada por CI).
+- [ ] Resolver audio por cada item de la cola; el avance actual de NewPipe reproduce en cola de una sola pista mientras se construye la resolución por transición.
+- [ ] Sesión de medios/servicio en segundo plano, notificación y controles del sistema.
+- [ ] Tendencias y sugerencias con fuente/fecha de actualización claramente visibles.
+- [ ] Confirmar términos y permisos de cada proveedor; no afirmar que licencia reportada por una plataforma verifica derechos de autor.
+- [ ] Jamendo solo con API oficial y client ID de desarrollador; no disponible aún.
+- [ ] Integrar un servidor musical propio si Daniel facilita endpoint seguro.
 
-## Fase 1 — Música online primero
-- [x] Adapter Netlabels de Internet Archive con licencia CC declarada revalidada en metadata y filtro MP3.
-- [x] Adapter Audius vía API oficial: trending/búsqueda, filtro `is_streamable`/`is_available`, stream oficial y paginación.
-- [x] Adapter media.ccc.de vía API pública de búsqueda: solo grabaciones de audio con URL HTTPS y CC BY/BY-SA/CC0 declarada en la descripción; guarda atribución a charla/fuente.
-- [x] Adapter PeerTube inicial: busca en instancias públicas; obtiene detalles de cada video y filtra archivos audio-only con licencias CC BY/BY-SA/CC0.
-- [x] Verificación externa de PeerTube: búsqueda federada encontró una pista CC BY; detalle confirmó archivo solo de audio y URL HTTPS que respondió HTTP 206 `video/mp4` (contenedor de audio-only).
-- [ ] Compilar estado de cuatro fuentes con CI y probar reproducción en Android real.
-- [x] UI fusiona resultados online; conserva fuente y licencia declarada cuando está disponible.
-- [x] Verificación externa de endpoints: IA MP3 `206 audio/mpeg`; Audius stream `206 audio/mpeg`; media.ccc.de respondió búsqueda de eventos y grabación `206`.
-- [x] Compilar el estado de tres fuentes y ejecutar pruebas unitarias en CI (run 50441869287, commit 0d4ea32398d94c7815020f7bf78a746782e1d9b9; no genera APK).
-- [ ] Probar búsqueda/reproducción end-to-end en teléfono Android real.
-- [ ] Seguir integrando fuentes online; verificar API, términos/licencias y estabilidad de cada adaptador.
-- [ ] Audio focus, servicio/controles del sistema y sesión de medios.
+## GPL y distribución
+- [x] CandyTune adopta GPL-3.0-or-later tras autorización de Daniel para cumplir GPL de NewPipe.
+- [x] Incluir texto `LICENSE` y créditos iniciales en `THIRD_PARTY_NOTICES.md`.
+- [ ] Publicar/ofrecer código fuente correspondiente al entregar cualquier binario y completar avisos de todas las dependencias transitivas.
+- [ ] Revisión jurídica/técnica de la distribución GPL; no generar release hasta la verificación real y preparación de firma estable.
 
-## Fase 2 — Más servicios online, aislados
-- Pipe/NewPipe Extractor tras revisión GPL-3.0, publicación de código/avisos y compatibilidad cambiante.
-- PeerTube API, selector de instancias y videos.
-- Bandcamp, SoundCloud, media.ccc.de si las condiciones y métodos de acceso lo permiten.
-- Jamendo con API oficial; requiere client ID y debe filtrar por `audio`/licencia y respetar `audiodownload_allowed` (no descargar por defecto).
-- Audius API y streaming ya añadidos en código; validar distribución, atribución, streaming end-to-end y estabilidad.
-- Servidor musical propio.
-
-## Fase 3 — Audio local secundario y video
-- [x] MediaStore local y ExoPlayer, selector de Biblioteca.
-- [ ] Video, orientación y subtítulos.
-- [ ] Pruebas en dispositivos de audio local/streaming.
-
-## Entrega
-No producir APK hasta versión funcional y comprobada en Android real. Mantener el `applicationId` fijo y una firma protegida y estable antes de la primera APK; futuras actualizaciones usarán la misma firma.
+## Requisito de validación
+- CI verde acredita compilación y tests en CI, no funcionamiento real de la aplicación. Antes de llamar una APK “funcional”, validar instalación limpia y búsqueda/reproducción de varias fuentes en Android físico, fallos de red comprensibles, audio local, cola, controles y comportamiento de segundo plano. No hay APK final/distribución hasta entonces.

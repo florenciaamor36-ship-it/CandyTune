@@ -11,6 +11,15 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.downloader.Downloader
+import org.schabi.newpipe.extractor.downloader.Request
+import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.search.SearchInfo
+import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
 /** Aggregates separate streaming search adapters for public music catalogs. */
 data class OnlineSearchResult(val tracks: List<AudioTrack>, val failures: List<String>)
@@ -31,7 +40,10 @@ class OnlineMusicRepository {
             AudioTrack(-((trackId.hashCode().toLong() and 0x7fffffffL).coerceAtLeast(1L)), item.optString("title", "Sin título"), artist, durationMs, uri, "Audius", item.optString("license").takeIf { it.isNotBlank() }, sourceUrl)
         }
     }
-    val supportedEngines = listOf("Audius", "media.ccc.de", "PeerTube")
+    val supportedEngines = listOf(
+        "Audius", "media.ccc.de", "PeerTube",
+        "YouTube Music", "YouTube", "SoundCloud", "Bandcamp"
+    )
 
     suspend fun searchDetailed(query: String, page: Int = 1, engine: String = "Todos"): OnlineSearchResult = supervisorScope {
         val selected = if (engine == "Todos") supportedEngines else listOf(engine).filter { it in supportedEngines }
@@ -40,7 +52,7 @@ class OnlineMusicRepository {
                 "Audius" -> searchAudius(query, page)
                 "media.ccc.de" -> searchCcc(query, page)
                 "PeerTube" -> searchPeerTube(query, page)
-                else -> emptyList()
+                else -> searchWithNewPipe(name, query, page)
             }
         } }
         val online = mutableListOf<AudioTrack>()
@@ -54,6 +66,93 @@ class OnlineMusicRepository {
     }
 
     suspend fun search(query: String, page: Int = 1, engine: String = "Todos"): List<AudioTrack> = searchDetailed(query, page, engine).tracks
+
+    private val extractorLock = Any()
+    private val extractorDownloader = object : Downloader() {
+        override fun execute(request: Request): Response {
+            val connection = URL(request.url()).openConnection() as HttpURLConnection
+            connection.requestMethod = request.httpMethod()
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 20_000
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 CandyTune/0.1")
+            request.headers().forEach { (name, values) -> connection.setRequestProperty(name, values.joinToString(", ")) }
+            request.dataToSend()?.let { body ->
+                connection.doOutput = true
+                connection.outputStream.use { it.write(body) }
+            }
+            try {
+                val status = connection.responseCode
+                val responseBody = (if (status in 200..399) connection.inputStream else connection.errorStream)
+                    ?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() } ?: ""
+                val headers = mutableMapOf<String, List<String>>()
+                connection.headerFields.forEach { (name, values) ->
+                    if (name != null && values != null) headers[name] = values
+                }
+                return Response(status, connection.responseMessage ?: "", headers, responseBody, connection.url.toString())
+            } finally { connection.disconnect() }
+        }
+    }
+
+    private fun initializeExtractor() {
+        synchronized(extractorLock) {
+            if (!extractorInitialized) {
+                NewPipe.init(extractorDownloader, Localization("es", "AR"))
+                extractorInitialized = true
+            }
+        }
+    }
+
+    private suspend fun searchWithNewPipe(engine: String, query: String, page: Int): List<AudioTrack> = withContext(Dispatchers.IO) {
+        if (query.isBlank()) return@withContext emptyList()
+        initializeExtractor()
+        val serviceName = when (engine) {
+            "YouTube Music", "YouTube" -> "YouTube"
+            "SoundCloud" -> "SoundCloud"
+            "Bandcamp" -> "Bandcamp"
+            else -> return@withContext emptyList()
+        }
+        val musicSearch = engine == "YouTube Music"
+        val service = NewPipe.getService(serviceName)
+        val filters = if (musicSearch) listOf(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) else emptyList()
+        val handler = service.searchQHFactory.fromQuery(query, filters, "")
+        val firstPage = SearchInfo.getInfo(service, handler)
+        var items = firstPage.relatedItems
+        var token = firstPage.nextPage
+        repeat((page.coerceIn(1, 10) - 1)) {
+            val pageToken = token ?: return@repeat
+            val next = SearchInfo.getMoreItems(service, handler, pageToken)
+            items = next.items
+            token = next.nextPage
+        }
+        items.filterIsInstance<StreamInfoItem>().filter { it.url.startsWith("https://") }.take(20).map { item ->
+            val sourceLabel = when (engine) {
+                "YouTube Music" -> "YouTube Music"
+                "YouTube" -> "YouTube"
+                "SoundCloud" -> "SoundCloud"
+                else -> "Bandcamp"
+            }
+            val sourceUrl = item.url
+            val rawId = ("$serviceName:$sourceUrl").hashCode().toLong()
+            val trackId = -((rawId and 0x7fffffffL).coerceAtLeast(1L))
+            AudioTrack(trackId, item.name ?: "Sin título", item.uploaderName?.takeIf { it.isNotBlank() } ?: sourceLabel,
+                item.duration.coerceAtLeast(0L) * 1000L, Uri.parse(sourceUrl), sourceLabel, null, sourceUrl)
+        }
+    }
+
+    fun needsNewPipeResolution(track: AudioTrack): Boolean = track.source in NEWPIPE_SOURCE_LABELS
+
+    suspend fun resolvePlaybackUri(track: AudioTrack): Uri = withContext(Dispatchers.IO) {
+        if (!needsNewPipeResolution(track)) return@withContext track.uri
+        initializeExtractor()
+        val sourceUrl = track.sourceUrl ?: throw IOException("Falta el enlace original del tema")
+        val service = NewPipe.getServiceByUrl(sourceUrl)
+        val info = StreamInfo.getInfo(service, sourceUrl)
+        val audio = info.audioStreams.filter { it.isUrl && it.url.startsWith("https://") }.maxByOrNull { it.averageBitrate }?.url
+        val streamUrl = audio ?: info.hlsUrl?.takeIf { it.startsWith("https://") }
+            ?: info.dashMpdUrl?.takeIf { it.startsWith("https://") }
+            ?: throw IOException("El motor no devolvió una pista de audio disponible")
+        Uri.parse(streamUrl)
+    }
 
     suspend fun searchPeerTube(query: String, page: Int = 1, instances: List<String> = DEFAULT_PEERTUBE_INSTANCES): List<AudioTrack> = withContext(Dispatchers.IO) {
         val result = mutableListOf<AudioTrack>()
@@ -134,6 +233,8 @@ class OnlineMusicRepository {
     private fun escape(value: String): String = value.replace("\\", " ").replace("\"", " ").replace("\n", " ")
 
     companion object {
-        val DEFAULT_PEERTUBE_INSTANCES = listOf("https://peertube.tv", "https://framatube.org", "https://tube.tchncs.de")
+        private val DEFAULT_PEERTUBE_INSTANCES = listOf("https://peertube.tv", "https://framatube.org", "https://tube.tchncs.de")
+        private val NEWPIPE_SOURCE_LABELS = setOf("YouTube", "YouTube Music", "SoundCloud", "Bandcamp")
+        @Volatile private var extractorInitialized = false
     }
 }
