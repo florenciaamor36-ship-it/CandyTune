@@ -2,25 +2,25 @@
 
 ## Fase 0 — Identidad y base
 - [x] App Android propia con Kotlin y Compose; CandyTune, La Clave Argentina.
-- [x] UI de inicio colorida y maximalista, textura granulada/brillante por toda la superficie, botones con relieve.
-- [x] Repo y mockup visual estático.
-- [ ] Build reproducible y prueba en Android real.
+- [x] UI candy maximalista con textura granular brillante por toda la superficie.
+- [x] Repo y mockup estático.
+- [ ] Build Android reproducible, pruebas y verificación en dispositivo.
 
-## Fase 1 — Reproductor local
-- Permiso de audio solicitado en contexto, indexar MediaStore, búsqueda y carátulas locales.
-- Cola, reproducción, notificación, Bluetooth/foco de audio y persistencia de biblioteca.
-- Accesibilidad, tamaños y modo oscuro coherente.
+## Fase 1 — Música local (implementación inicial en el código)
+- [x] Consulta de pistas en Android MediaStore y solicitud de permiso READ_MEDIA_AUDIO/READ_EXTERNAL_STORAGE.
+- [x] Lista de pistas locales en Inicio y Biblioteca; selección conectada a Media3 ExoPlayer.
+- [ ] Añadir controles completos de cola, progreso, audio focus, Bluetooth, notificación y recuperación.
+- [ ] Ejecutar build en CI y probar formatos/flujo en un dispositivo Android real.
 
-## Fase 2 — Integraciones online (módulos aislados)
-- Pipe/NewPipe Extractor (evaluar versión y GPL-3.0, publicar fuentes y avisos requeridos si se distribuye).
-- PeerTube REST API; elección de instancias.
-- Bandcamp, SoundCloud, media.ccc.de solo con métodos y términos vigentes que permitan el uso previsto.
-- Jamendo/Audius tras integrar APIs autorizadas y respetar atribución/licencias por pista.
-- Contrato común para búsqueda, metadatos, reproducción, carátulas y capacidades. Descargas solo si fuente y derechos lo permiten.
+## Fase 2 — Integraciones online (módulos separados)
+- Pipe/NewPipe Extractor tras revisión GPL-3.0 y verificación de fuente.
+- PeerTube API; elección de instancia.
+- Bandcamp, SoundCloud y media.ccc.de solo mediante métodos permitidos y con términos revisados.
+- Jamendo/Audius con API autorizada y atribución/licencias por pista.
 
-## Fase 3 — Vista de video y servidor propio
-- Reproductor de video, subtítulos y orientación.
-- Servidor personal compatible, configurado por la usuaria.
+## Fase 3 — Video y servidor personal
+- Reproductor de video, subtítulos, orientación.
+- Servidor propio compatible configurado por el usuario.
 
 ## Distribución y verificación
-No generar APK hasta que haya funciones reales andando y pruebas funcionales. Antes de la primera APK, fijar nombre/identidad, `applicationId`, clave de firma de publicación persistente y configuración de actualizaciones; nunca cambiar la firma para nuevas versiones. No prometer conexión real hasta validar la fuente y los derechos.
+La CI corre pruebas unitarias, no produce APK. No generar APK hasta que una versión funcional esté compilada y probada. Para la primera APK establecer identidad, `applicationId` y clave estable de firma de publicación; reutilizarla siempre para futuras actualizaciones.
