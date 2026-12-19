@@ -21,6 +21,16 @@ class OnlineCatalogRulesTest {
         assertTrue(OnlineCatalogRules.audiusPlayable(true, true, "mWB22"))
     }
 
+    @Test fun mediaCccRequiresDeclaredLicenseAndAudioUrl() {
+        val license = OnlineCatalogRules.cccLicense("Licensed to the public under https://creativecommons.org/licenses/by-sa/4.0/")
+        assertEquals("https://creativecommons.org/licenses/by-sa/4.0/", license)
+        assertTrue(OnlineCatalogRules.cccAudio("audio/mpeg", "https://cdn.media.ccc.de/audio.mp3", license))
+        assertFalse(OnlineCatalogRules.cccAudio("video/mp4", "https://cdn.media.ccc.de/video.mp4", license))
+        assertFalse(OnlineCatalogRules.cccAudio("audio/mpeg", "http://example.com/track.mp3", license))
+        assertFalse(OnlineCatalogRules.cccAudio("audio/mpeg", "https://cdn.media.ccc.de/audio.mp3", null))
+        assertEquals(null, OnlineCatalogRules.cccLicense("CC license not specified"))
+    }
+
     @Test fun searchUrlsSupportTrendingAndSearchPaging() {
         assertTrue(OnlineCatalogRules.audiusSearchUrl("ambient", 2).contains("query=ambient"))
         assertTrue(OnlineCatalogRules.audiusSearchUrl("ambient", 2).contains("offset=20"))
