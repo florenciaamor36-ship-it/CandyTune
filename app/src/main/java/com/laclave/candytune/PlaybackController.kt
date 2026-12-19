@@ -29,9 +29,10 @@ class PlaybackController(context: Context) {
     init { player.addListener(listener) }
 
     fun play(track: AudioTrack, allTracks: List<AudioTrack>) {
-        queue = allTracks
-        val selectedIndex = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
-        player.setMediaItems(queue.map { MediaItem.Builder().setMediaId(it.id.toString()).setUri(it.uri).build() }, selectedIndex, 0L)
+        queue = allTracks.filter { it.source == track.source }
+        if (queue.isEmpty()) queue = listOf(track)
+        val safeIndex = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+        player.setMediaItems(queue.map { MediaItem.Builder().setMediaId(it.id.toString()).setUri(it.uri).build() }, safeIndex, 0L)
         player.prepare()
         player.playWhenReady = true
         publish()
