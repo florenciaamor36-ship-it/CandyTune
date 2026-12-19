@@ -41,3 +41,10 @@
 - [ ] Probar cada filtro con consultas reales en Android físico; YouTube Music/YouTube pueden exigir CAPTCHA/verificación para IPs anónimas.
 - [ ] Revisar que filtros devuelvan la taxonomía correcta de NewPipe para cada sitio (actual inicial: YouTube Music artistas/álbumes; YouTube videos/canales/listas).
 - [ ] Confirmar flujo del reproductor en el teléfono: audio audible, cola, pistas NewPipe siguientes, controles y red variable. CI verificó Audius hasta Media3 READY, no audio en parlantes ni validación de todo el reproductor.
+
+
+## Portada visual tipo streaming (2026-12-19)
+- [x] La portada dejó el banner único/listado vertical: cabecera con saludo, búsqueda inmediata, secciones y carruseles de tarjetas cuadradas para online/local, más accesos por género.
+- [x] Mantiene la identidad CandyTune: degradados saturados, azúcar/brillo, relieve, sombras y controles de reproducción visibles en tarjetas.
+- [ ] Revisar la vista en el teléfono Android de Daniel; la captura de CI debe comprobar densidad/tamaño y desplazamiento en pantalla real.
+- [ ] Portada necesita datos de tendencias y portadas reales por motor (todavía no hay API para rellenar álbum art fiable ni recomendaciones personalizadas).

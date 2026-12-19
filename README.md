@@ -22,3 +22,7 @@ Si el DNS del teléfono falla, CandyTune intenta una resolución de respaldo por
 
 ## Búsqueda tipada
 La búsqueda separa canciones, artistas, álbumes, videos y playlists, y oculta los tipos no compatibles con el motor seleccionado. “Todos” deduplica y ordena coincidencias por relevancia de título/artista; no conserva resultados sin coincidencia con todos los términos de la consulta. Los elementos que son metadatos (artista/álbum/video/playlist) abren su página de origen; no se presentan como pistas reproducibles.
+
+
+## Inicio visual
+Inicio usa un formato de descubrimiento de música con búsqueda arriba, secciones horizontales de tarjetas de reproducción y accesos rápidos por género, conservando la textura brillante de CandyTune. Las recomendaciones se muestran solo a partir de resultados existentes; no se inventan tendencias.
