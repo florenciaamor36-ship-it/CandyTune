@@ -1,10 +1,10 @@
 # CandyTune
 
-App Android de música con una identidad visual original, colorida y juguetona: luces, gradientes, sombras y controles con volumen visual. No usa personajes ni recursos de Pixar; “Pixar Candy” se toma como guía de tono visual amplio, no como copia de marca o arte.
+App Android de música y video de **La Clave Argentina**, con identidad propia, una estética maximalista de caramelo brillante y controles visualmente volumétricos. La referencia de textura es el acabado azucarado, acolchado y lustroso de juegos candy; no se reutilizan logos, personajes, interfaz ni recursos de Candy Crush Saga o Pixar.
 
 ## Estado real
 
-**Prototipo inicial de interfaz**: pantalla Inicio Compose con mezcla destacada, tarjetas de mixes, lista reciente, mini reproductor y navegación. Los datos que aparecen son de muestra. Todavía no reproduce audio ni consulta motores remotos. No se ha compilado ni probado en dispositivo.
+**Prototipo inicial de interfaz**: pantalla Inicio Compose con mezcla destacada, tarjetas de mixes, lista reciente, mini reproductor y navegación. Los datos que aparecen son de muestra. Todavía no reproduce audio ni consulta motores remotos. No se ha compilado ni probado en dispositivo. La imagen en `preview/candytune-home.png` es un mockup estático.
 
 ## Alcance solicitado
 
@@ -17,12 +17,10 @@ Música como experiencia principal y vista de video secundaria. Integraciones pl
 
 Los motores externos no están implementados todavía. No se prometen descargas ni disponibilidad de contenido sin permiso; el reproductor y las fuentes se añadirán luego de validar licencias y APIs.
 
-## Estructura
+## Identidad de distribución
 
-- `app/`: app Android nativa en Kotlin + Jetpack Compose.
-- `docs/ROADMAP.md`: fases de construcción y criterios de integración.
-- `preview/candytune-home.png`: maqueta visual, no captura de una app instalada.
+No generar APK de prueba. Antes de entregar APK, dejar lista una versión funcional y verificarla. Mantener fijo el `applicationId` y usar una clave de firma de publicación estable y protegida para que futuras versiones puedan actualizar la instalación sin desinstalar. No cambiar identidad ni firma entre builds.
 
 ## Build
 
-Requiere Android SDK API 35 y JDK 17. Ejecuta `./gradlew assembleDebug`. El primer workflow de GitHub Actions compilará el APK de depuración al hacer push.
+Requiere Java 17 y Android SDK API 35. `./gradlew assembleDebug`. CI usa GitHub Actions; revisar estado en Actions. Ninguna compilación se considera verificada hasta que el job termine exitosamente.
