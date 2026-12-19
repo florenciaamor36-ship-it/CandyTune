@@ -14,7 +14,8 @@ data class AudioTrack(
     val durationMs: Long,
     val uri: Uri,
     val source: String = "Este teléfono",
-    val licenseUrl: String? = null
+    val licenseUrl: String? = null,
+    val sourceUrl: String? = null
 )
 
 /** Reads audio metadata from the device's public MediaStore library. */
