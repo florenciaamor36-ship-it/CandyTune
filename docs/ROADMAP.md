@@ -10,18 +10,20 @@
 - [x] Repo separado. Estética candy en evolución; la maqueta no se considera aprobada.
 
 ## Fase 1 — Música online primero
-- [x] Adapter inicial: catálogo Netlabels de Internet Archive Advanced Search, con licencia CC declarada revalidada en metadata y filtro MP3.
-- [x] Resultado online con fuente/licencia y reproducción HTTP/MP3 por ExoPlayer; catálogo autoload y búsqueda por texto/géneros.
-- [x] Verificación externa de API: búsqueda devolvió resultados. Archivo de muestra respondió HTTP 206 `audio/mpeg`; esto no sustituye prueba desde la app.
-- [ ] Compilar la versión actual y validar búsqueda/reproducción online en teléfono Android real.
-- [ ] Navegación/paginación, permisos/rate-limits y catálogo atractivo sin depender de una sola fuente.
+- [x] Adapter Netlabels de Internet Archive con licencia CC declarada revalidada en metadata y filtro MP3.
+- [x] Adapter Audius vía API oficial: trending/búsqueda, filtro `is_streamable`/`is_available`, stream oficial y paginación.
+- [x] UI fusiona resultados online; conserva fuente y metadato de licencia cuando la API lo proporciona.
+- [x] Verificación externa: IA respondió con resultados y MP3 HTTP 206 `audio/mpeg`; Audius respondió con pista streamable y stream que devolvió HTTP 206 `audio/mpeg`.
+- [ ] Compilar esta versión de dos fuentes y probar búsqueda/reproducción end-to-end en teléfono Android real.
+- [ ] Seguir integrando fuentes online, sin afirmar cobertura completa; verificar API, términos/licencias y estabilidad por fuente.
 - [ ] Audio focus, servicio/controles del sistema y sesión de medios.
 
 ## Fase 2 — Más servicios online, aislados
 - Pipe/NewPipe Extractor tras revisión GPL-3.0, publicación de código/avisos y compatibilidad cambiante.
 - PeerTube API, selector de instancias y videos.
 - Bandcamp, SoundCloud, media.ccc.de si las condiciones y métodos de acceso lo permiten.
-- Jamendo/Audius con API autorizada, atribución y licencias por pista.
+- Jamendo con API oficial; requiere client ID y debe filtrar por `audio`/licencia y respetar `audiodownload_allowed` (no descargar por defecto).
+- Audius API y streaming ya añadidos en código; validar distribución, atribución, streaming end-to-end y estabilidad.
 - Servidor musical propio.
 
 ## Fase 3 — Audio local secundario y video
