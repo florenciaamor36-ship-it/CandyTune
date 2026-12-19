@@ -56,3 +56,13 @@
 - [x] Resultados agrupados bajo una sección por motor con conteo/estado vacío, incluso al buscar en todos.
 - [ ] Las funciones de pista exactas dependen de los extractores de terceros; validar por motor en teléfono. SoundCloud/YouTube pueden bloquear o cambiar respuestas.
 - [x] Spotube revisado como referencia open source de navegación musical; CandyTune adopta patrones genéricos y conserva marca/skin propia, no reutiliza assets/código/UI literal. Spotube está en Flutter y usa plugins; CandyTune sigue Compose nativo Android.
+
+
+## Experiencia de app musical profesional (2026-12-19)
+- [x] Buscar: rediseño de descubrimiento con tipos, motor, filtros funcionales por duración, menú de orden, resultados separados por fuente, estados vacíos y más resultados.
+- [x] Biblioteca: buscador local por título/artista, filtro de duración, orden alfabético y estado de permiso/vacío.
+- [x] Videos conduce a búsqueda de tipo Video en motores compatibles.
+- [x] Ajustes muestran fuentes activas, exclusiones, privacidad DNS y créditos; se quitaron avisos decorativos sin acción.
+- [ ] No existe un catálogo de tendencias, favoritos persistentes, ecualizador, cola editable, portadas reales ni preferencias guardadas; no presentarlos como funciones completadas.
+- [ ] Validación final de pantallas, filtros y reproducción en teléfono físico pendiente.
+- [x] Inspiración visual general de apps de música, skin propia candy profesional; no se copia íntegramente una UI protegida ni assets de terceros.
