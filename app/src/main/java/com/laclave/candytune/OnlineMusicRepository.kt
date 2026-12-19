@@ -33,10 +33,38 @@ class OnlineMusicRepository {
     suspend fun search(query: String, page: Int = 1): List<AudioTrack> = supervisorScope {
         val audius = async { searchAudius(query, page) }
         val archive = async { searchArchive(query, page) }
+        val ccc = async { searchCcc(query, page) }
         val online = mutableListOf<AudioTrack>()
         try { online.addAll(audius.await()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
         try { online.addAll(archive.await()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+        try { online.addAll(ccc.await()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
         online
+    }
+
+    suspend fun searchCcc(query: String, page: Int = 1): List<AudioTrack> = withContext(Dispatchers.IO) {
+        val root = getJson(OnlineCatalogRules.cccSearchUrl(query, page))
+        val events = root.optJSONArray("events") ?: return@withContext emptyList()
+        buildList {
+            for (i in 0 until events.length()) {
+                val event = events.optJSONObject(i) ?: continue
+                val license = OnlineCatalogRules.cccLicense(event.optString("description")) ?: continue
+                val recordings = event.optJSONArray("recordings") ?: continue
+                for (j in 0 until recordings.length()) {
+                    val file = recordings.optJSONObject(j) ?: continue
+                    val stream = file.optString("recording_url")
+                    val mime = file.optString("mime_type")
+                    if (!OnlineCatalogRules.cccAudio(mime, stream, license)) continue
+                    val eventTitle = event.optString("title", "Charla")
+                    val label = file.optString("label")
+                    val title = if (label.isBlank()) eventTitle else "$eventTitle · $label"
+                    val artist = event.optJSONArray("persons")?.let { persons -> (0 until persons.length()).joinToString(", ") { persons.optString(it) } }?.takeIf { it.isNotBlank() } ?: event.optString("conference_title", "media.ccc.de")
+                    val sourceUrl = event.optString("frontend_link").takeIf { it.startsWith("https://") }
+                    val hash = file.optString("url", stream).hashCode().toLong()
+                    val id = -((hash and 0x7fffffffL).coerceAtLeast(1L))
+                    add(AudioTrack(id, title, artist, file.optLong("length", event.optLong("duration", 0L)) * 1000L, Uri.parse(stream), "media.ccc.de", license, sourceUrl))
+                }
+            }
+        }
     }
 
     private suspend fun searchArchive(query: String, page: Int): List<AudioTrack> = withContext(Dispatchers.IO) {
