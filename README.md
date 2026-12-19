@@ -34,3 +34,7 @@ Motores online visibles y consultados: SoundCloud, YouTube, YouTube Music y Peer
 
 ## Interfaz profesional en progreso
 La búsqueda incorpora filtros operativos y secciones por motor; la biblioteca permite buscar y filtrar el catálogo local. Las preferencias muestran fuentes activas y datos de privacidad. Funciones como tendencias, favoritos persistentes y cola editable permanecen pendientes.
+
+
+## Colección y reproductor
+Los favoritos se guardan localmente en el dispositivo y aparecen en la pestaña de biblioteca. Las portadas llegan desde los proveedores cuando están disponibles; si no, CandyTune usa arte de reserva propio. La validación del estado persistido y la experiencia del reproductor en teléfono físico sigue pendiente.

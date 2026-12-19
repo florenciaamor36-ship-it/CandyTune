@@ -66,3 +66,11 @@
 - [ ] No existe un catálogo de tendencias, favoritos persistentes, ecualizador, cola editable, portadas reales ni preferencias guardadas; no presentarlos como funciones completadas.
 - [ ] Validación final de pantallas, filtros y reproducción en teléfono físico pendiente.
 - [x] Inspiración visual general de apps de música, skin propia candy profesional; no se copia íntegramente una UI protegida ni assets de terceros.
+
+
+## Continuación: experiencia musical premium/candy (2026-12-19)
+- [x] Favoritos persistidos localmente con metadatos, guardado desde tarjetas, resultados y reproductor; pestaña en biblioteca para alternar todo/favoritos.
+- [x] Portada y reproductor muestran arte real provisto por la fuente cuando está disponible, con placeholder candy si falta.
+- [x] Reproductor expandido ocupa la pantalla completa, conserva minimizado y navegación inferior mientras no está abierto.
+- [ ] Verificar persistencia de favoritos tras cierre/relanzamiento, navegación, player expand/collapse y portadas en Android físico.
+- [ ] Faltan cola editable, reproducción aleatoria/repetir, favoritos online con fuente estable y opciones de preferencias persistidas; no decir que están completas.

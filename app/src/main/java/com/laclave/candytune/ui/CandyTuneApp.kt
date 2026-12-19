@@ -16,6 +16,8 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -62,6 +64,19 @@ fun CandyTuneApp(
     onSeek: (Long) -> Unit = {},
     onRefreshPlayback: () -> Unit = {}
 ) {
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val favoritePrefs = remember(appContext) { appContext.getSharedPreferences("candytune_favorites", android.content.Context.MODE_PRIVATE) }
+    var favoriteTracks by remember {
+        mutableStateOf(readFavoriteTracks(favoritePrefs.getString("tracks", "[]").orEmpty()))
+    }
+    val favoriteKeys = remember(favoriteTracks) { favoriteTracks.map { "${it.source}:${it.id}" }.toSet() }
+    fun toggleFavorite(track: AudioTrack) {
+        val key = "${track.source}:${track.id}"
+        val isFavoriteNow = favoriteTracks.any { "${it.source}:${it.id}" == key }
+        val next = favoriteTracks.filterNot { "${it.source}:${it.id}" == key } + if (isFavoriteNow) emptyList() else listOf(track)
+        favoriteTracks = next
+        favoritePrefs.edit().putString("tracks", writeFavoriteTracks(next)).apply()
+    }
     var selectedTab by rememberSaveable { mutableStateOf("Inicio") }
     var playerExpanded by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -74,20 +89,34 @@ fun CandyTuneApp(
         Box(Modifier.fillMaxSize().background(background)) {
             CandyBackdrop(Modifier.matchParentSize())
             Column(Modifier.fillMaxSize()) {
-                when (selectedTab) {
-                    "Tu música" -> LibraryScreen(audioTracks, hasAudioPermission, onRequestAudioPermission, onPlay = onPlayTrack, onSettings = { showSettings = true })
-                    "Videos" -> OnlineScreen(onlineTracks, onlineLoading, onlineError, selectedEngine, SearchKind.VIDEO, onSelectSearchKind, onSelectEngine, onSearchOnline, onLoadMoreOnline, onPlayTrack, onSettings = { showSettings = true })
-                    "Buscar" -> OnlineScreen(onlineTracks, onlineLoading, onlineError, selectedEngine, selectedSearchKind, onSelectSearchKind, onSelectEngine, onSearchOnline, onLoadMoreOnline, onPlayTrack, onSettings = { showSettings = true })
-                    else -> HomeScreen(onlineTracks, onlineLoading, onlineError, selectedEngine, selectedSearchKind, onSelectSearchKind, onSelectEngine, onSearchOnline, onLoadMoreOnline, audioTracks, hasAudioPermission, onRequestAudioPermission, onPlay = onPlayTrack, onSettings = { showSettings = true })
-                }
-                playbackError?.let { message -> Text("No se pudo reproducir: $message", color = Yellow, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) }
-                playback.track?.let { track ->
-                    if (playerExpanded) FullPlayer(track, playback, playbackError, onTogglePlayback, onNextTrack, onPreviousTrack, onSeek, onClose = { playerExpanded = false })
-                    else MiniPlayer(track, playback, onTogglePlayback, onNextTrack, onPreviousTrack, onSeek, onExpand = { playerExpanded = true })
-                }
-                NavigationBar(containerColor = Color(0xF2191128), tonalElevation = 0.dp) {
-                    listOf(Triple("Inicio", Icons.Default.Home, "Inicio"), Triple("Buscar", Icons.Default.Search, "Buscar"), Triple("Tu música", Icons.Default.LibraryMusic, "Biblioteca"), Triple("Videos", Icons.Default.Videocam, "Videos")).forEach { (label, icon, title) ->
-                        NavigationBarItem(selected = selectedTab == label, onClick = { selectedTab = label; if (label == "Videos") onSelectSearchKind(SearchKind.VIDEO) }, icon = { Icon(icon, title) }, label = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Pink, selectedTextColor = Pink, unselectedIconColor = Color(0xFFA99BBE), unselectedTextColor = Color(0xFFA99BBE), indicatorColor = Color(0xFF4A285D)))
+                val currentTrack = playback.track
+                if (playerExpanded && currentTrack != null) {
+                    FullPlayer(
+                        track = currentTrack,
+                        playback = playback,
+                        error = playbackError,
+                        favorite = "${currentTrack.source}:${currentTrack.id}" in favoriteKeys,
+                        onToggleFavorite = { toggleFavorite(currentTrack) },
+                        onToggle = onTogglePlayback,
+                        onNext = onNextTrack,
+                        onPrevious = onPreviousTrack,
+                        onSeek = onSeek,
+                        onClose = { playerExpanded = false },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    when (selectedTab) {
+                        "Tu música" -> LibraryScreen(audioTracks, favoriteTracks, favoriteKeys, ::toggleFavorite, hasAudioPermission, onRequestAudioPermission, onPlay = onPlayTrack, onSettings = { showSettings = true })
+                        "Videos" -> OnlineScreen(onlineTracks, onlineLoading, onlineError, selectedEngine, SearchKind.VIDEO, onSelectSearchKind, onSelectEngine, onSearchOnline, onLoadMoreOnline, onPlayTrack, favoriteKeys, ::toggleFavorite, onSettings = { showSettings = true })
+                        "Buscar" -> OnlineScreen(onlineTracks, onlineLoading, onlineError, selectedEngine, selectedSearchKind, onSelectSearchKind, onSelectEngine, onSearchOnline, onLoadMoreOnline, onPlayTrack, favoriteKeys, ::toggleFavorite, onSettings = { showSettings = true })
+                        else -> HomeScreen(onlineTracks, onlineLoading, onlineError, selectedEngine, selectedSearchKind, onSelectSearchKind, onSelectEngine, onSearchOnline, onLoadMoreOnline, audioTracks, hasAudioPermission, onRequestAudioPermission, onPlay = onPlayTrack, favoriteKeys = favoriteKeys, onToggleFavorite = ::toggleFavorite, onSettings = { showSettings = true })
+                    }
+                    playbackError?.let { message -> Text("No se pudo reproducir: $message", color = Yellow, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) }
+                    playback.track?.let { track -> MiniPlayer(track, playback, onTogglePlayback, onNextTrack, onPreviousTrack, onSeek, onExpand = { playerExpanded = true }) }
+                    NavigationBar(containerColor = Color(0xF2191128), tonalElevation = 0.dp) {
+                        listOf(Triple("Inicio", Icons.Default.Home, "Inicio"), Triple("Buscar", Icons.Default.Search, "Buscar"), Triple("Tu música", Icons.Default.LibraryMusic, "Biblioteca"), Triple("Videos", Icons.Default.Videocam, "Videos")).forEach { (label, icon, title) ->
+                            NavigationBarItem(selected = selectedTab == label, onClick = { selectedTab = label; if (label == "Videos") onSelectSearchKind(SearchKind.VIDEO) }, icon = { Icon(icon, title) }, label = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Pink, selectedTextColor = Pink, unselectedIconColor = Color(0xFFA99BBE), unselectedTextColor = Color(0xFFA99BBE), indicatorColor = Color(0xFF4A285D)))
+                        }
                     }
                 }
             }
@@ -96,7 +125,7 @@ fun CandyTuneApp(
     }
 }
 
-@Composable private fun HomeScreen(onlineTracks: List<AudioTrack>, onlineLoading: Boolean, onlineError: String?, selectedEngine: String, selectedKind: SearchKind, onSelectKind: (SearchKind) -> Unit, onSelectEngine: (String) -> Unit, onSearchOnline: (String) -> Unit, onLoadMore: () -> Unit, audioTracks: List<AudioTrack>, hasPermission: Boolean, requestPermission: () -> Unit, onPlay: (AudioTrack) -> Unit, onSettings: () -> Unit) {
+@Composable private fun HomeScreen(onlineTracks: List<AudioTrack>, onlineLoading: Boolean, onlineError: String?, selectedEngine: String, selectedKind: SearchKind, onSelectKind: (SearchKind) -> Unit, onSelectEngine: (String) -> Unit, onSearchOnline: (String) -> Unit, onLoadMore: () -> Unit, audioTracks: List<AudioTrack>, hasPermission: Boolean, requestPermission: () -> Unit, onPlay: (AudioTrack) -> Unit, favoriteKeys: Set<String>, onToggleFavorite: (AudioTrack) -> Unit, onSettings: () -> Unit) {
     val playableOnline = onlineTracks.filter { it.kind == SearchKind.TRACK }
     val searchShortcuts = listOf(
         Triple("Cumbia", "cumbia", listOf(Pink, Color(0xFFB52E82))),
@@ -126,7 +155,7 @@ fun CandyTuneApp(
                             Text("${sourceTracks.size} temas", color = Aqua, fontSize = 9.sp)
                         }
                         LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(sourceTracks.take(12), key = { "home:${it.source}:${it.id}" }) { track -> AlbumStyleCard(track) { onPlay(track) } }
+                            items(sourceTracks.take(12), key = { "home:${it.source}:${it.id}" }) { track -> AlbumStyleCard(track, favorite = "${track.source}:${track.id}" in favoriteKeys, onFavorite = { onToggleFavorite(track) }) { onPlay(track) } }
                         }
                     }
                 }
@@ -152,7 +181,7 @@ fun CandyTuneApp(
             if (audioTracks.isNotEmpty()) {
                 HomeSectionHeader("De tu biblioteca", "Abrir") { }
                 LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(audioTracks.take(12), key = { "local:${it.id}" }) { track -> AlbumStyleCard(track) { onPlay(track) } }
+                    items(audioTracks.take(12), key = { "local:${it.id}" }) { track -> AlbumStyleCard(track, favorite = "${track.source}:${track.id}" in favoriteKeys, onFavorite = { onToggleFavorite(track) }) { onPlay(track) } }
                 }
             } else if (!hasPermission) {
                 Row(Modifier.padding(horizontal = 18.dp).fillMaxWidth().shadow(6.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(Color(0xFF302344)).clickable(onClick = requestPermission).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -177,12 +206,13 @@ fun CandyTuneApp(
     }
 }
 
-@Composable private fun AlbumStyleCard(track: AudioTrack, onClick: () -> Unit) {
+@Composable private fun AlbumStyleCard(track: AudioTrack, favorite: Boolean = false, onFavorite: (() -> Unit)? = null, onClick: () -> Unit) {
     Column(Modifier.width(148.dp).clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(4.dp)) {
         Box(Modifier.size(140.dp).shadow(8.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Pink, Purple, Aqua))), contentAlignment = Alignment.Center) {
-            SugarTexture(Modifier.matchParentSize(), track.title.hashCode())
+            track.imageUrl?.let { image -> AsyncImage(model = image, contentDescription = "Portada de ${track.title}", contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()) }
+            if (track.imageUrl == null) { SugarTexture(Modifier.matchParentSize(), track.title.hashCode()); Icon(Icons.Default.Album, null, tint = Color.White.copy(alpha = .94f), modifier = Modifier.size(58.dp)) }
             Box(Modifier.align(Alignment.TopStart).padding(9.dp).clip(RoundedCornerShape(9.dp)).background(Color.Black.copy(alpha = .24f)).padding(horizontal = 8.dp, vertical = 4.dp)) { Text(track.source.uppercase(), color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1) }
-            Icon(Icons.Default.Album, null, tint = Color.White.copy(alpha = .94f), modifier = Modifier.size(58.dp))
+            onFavorite?.let { action -> Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = .3f)).clickable(onClick = action), contentAlignment = Alignment.Center) { Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = if (favorite) Pink else Color.White, modifier = Modifier.size(17.dp)) } }
             Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(38.dp).shadow(8.dp, CircleShape).clip(CircleShape).background(Brush.linearGradient(listOf(Mint, Aqua))), contentAlignment = Alignment.Center) { Icon(Icons.Default.PlayArrow, null, tint = Deep, modifier = Modifier.size(25.dp)) }
         }
         Spacer(Modifier.height(8.dp)); Text(track.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -196,12 +226,15 @@ fun CandyTuneApp(
     }
 }
 
-@Composable private fun LibraryScreen(tracks: List<AudioTrack>, hasPermission: Boolean, requestPermission: () -> Unit, onPlay: (AudioTrack) -> Unit, onSettings: () -> Unit) {
+@Composable private fun LibraryScreen(tracks: List<AudioTrack>, favoriteTracks: List<AudioTrack>, favoriteKeys: Set<String>, onToggleFavorite: (AudioTrack) -> Unit, hasPermission: Boolean, requestPermission: () -> Unit, onPlay: (AudioTrack) -> Unit, onSettings: () -> Unit) {
+    var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var onlyLong by rememberSaveable { mutableStateOf(false) }
     var filterMenu by remember { mutableStateOf(false) }
-    val visible = remember(tracks, query, onlyLong) {
-        tracks.filter { track ->
+    val favorites = favoriteTracks
+    val collection = if (favoritesOnly) favorites else tracks
+    val visible = remember(collection, query, onlyLong) {
+        collection.filter { track ->
             (query.isBlank() || track.title.contains(query, true) || track.artist.contains(query, true)) &&
                 (!onlyLong || track.durationMs >= 180_000L)
         }
@@ -211,12 +244,18 @@ fun CandyTuneApp(
             Column(Modifier.weight(1f)) {
                 Text("TU COLECCIÓN", color = Aqua, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
                 Text("Biblioteca", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black)
-                Text("${tracks.size} pistas en este dispositivo", color = Color(0xFFC5B8D9), fontSize = 11.sp)
+                Text("${tracks.size} locales · ${favorites.size} favoritos guardados", color = Color(0xFFC5B8D9), fontSize = 11.sp)
             }
             Row(verticalAlignment = Alignment.CenterVertically) { GlossBadge("♫", listOf(Pink, Purple, Aqua), Modifier.size(46.dp), 15); Spacer(Modifier.width(8.dp)); Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF302344)).clickable(onClick = onSettings), contentAlignment = Alignment.Center) { Icon(Icons.Default.Settings, "Ajustes", tint = Color.White) } }
         }
-        if (!hasPermission) PermissionCard(requestPermission)
-        else if (tracks.isEmpty()) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(false to "Todo", true to "Favoritos · ${favorites.size}").forEach { (isFavorites, label) ->
+                val selected = favoritesOnly == isFavorites
+                Box(Modifier.clip(RoundedCornerShape(14.dp)).background(if (selected) Brush.horizontalGradient(listOf(Pink, Purple)) else Brush.horizontalGradient(listOf(Color(0xFF302344), Color(0xFF302344)))).clickable { favoritesOnly = isFavorites }.padding(horizontal = 14.dp, vertical = 9.dp)) { Text(label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
+        if (!hasPermission && !favoritesOnly) PermissionCard(requestPermission)
+        else if (tracks.isEmpty() && !favoritesOnly) {
             Box(Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF302344)).padding(18.dp)) {
                 Column { Text("Tu colección empieza acá", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold); Text("No encontramos pistas de audio todavía. Revisá el permiso de música del teléfono.", color = Color(0xFFBFB2D1), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)) }
             }
@@ -243,7 +282,12 @@ fun CandyTuneApp(
                 Text("Orden alfabético", color = Color(0xFFBFB2D1), fontSize = 10.sp)
             }
             if (visible.isEmpty()) Text("No hay coincidencias con ese filtro.", color = Color(0xFFBFB2D1), fontSize = 12.sp, modifier = Modifier.padding(vertical = 16.dp))
-            else LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) { items(visible.sortedBy { it.title.lowercase(Locale.ROOT) }, key = { it.id }) { track -> TrackRow(track, 0) { onPlay(track) } } }
+            else LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) { items(visible.sortedBy { it.title.lowercase(Locale.ROOT) }, key = { "${it.source}:${it.id}" }) { track ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { TrackRow(track, 0) { onPlay(track) } }
+                    IconButton(onClick = { onToggleFavorite(track) }) { Icon(if ("${track.source}:${track.id}" in favoriteKeys) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Quitar de favoritos", tint = Pink) }
+                }
+            } }
         }
     }
 }
@@ -355,7 +399,7 @@ private val availableEngines = listOf("Todos") + SearchEngines.all
     }
 }
 
-@Composable private fun OnlineScreen(tracks: List<AudioTrack>, loading: Boolean, error: String?, selectedEngine: String, selectedKind: SearchKind, onSelectKind: (SearchKind) -> Unit, onSelectEngine: (String) -> Unit, onSearch: (String) -> Unit, onLoadMore: () -> Unit, onOpen: (AudioTrack) -> Unit, onSettings: () -> Unit) {
+@Composable private fun OnlineScreen(tracks: List<AudioTrack>, loading: Boolean, error: String?, selectedEngine: String, selectedKind: SearchKind, onSelectKind: (SearchKind) -> Unit, onSelectEngine: (String) -> Unit, onSearch: (String) -> Unit, onLoadMore: () -> Unit, onOpen: (AudioTrack) -> Unit, favoriteKeys: Set<String> = emptySet(), onToggleFavorite: (AudioTrack) -> Unit = {}, onSettings: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var showFilters by remember { mutableStateOf(false) }
     var onlyWithDuration by rememberSaveable { mutableStateOf(false) }
@@ -429,7 +473,7 @@ private val availableEngines = listOf("Todos") + SearchEngines.all
                             onlyWithDuration && tracks.any { it.source == source } -> "No hay coincidencias con duración disponible."
                             else -> "No hubo coincidencias o el motor no respondió."
                         }, color = Color(0xFFBFB2D1), fontSize = 10.sp, modifier = Modifier.padding(vertical = 5.dp))
-                    } else sourceTracks.forEach { track -> SearchResultCard(track, onClick = { onOpen(track) }) }
+                    } else sourceTracks.forEach { track -> SearchResultCard(track, favorite = "${track.source}:${track.id}" in favoriteKeys, onFavorite = { onToggleFavorite(track) }, onClick = { onOpen(track) }) }
                 }
             }
             item { if (tracks.isNotEmpty()) TextButton(onClick = onLoadMore, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text(if (loading) "Cargando…" else "Ver más resultados", color = Aqua) } }
@@ -452,7 +496,7 @@ private val availableEngines = listOf("Todos") + SearchEngines.all
     )
 }
 
-@Composable private fun SearchResultCard(track: AudioTrack, onClick: () -> Unit) {
+@Composable private fun SearchResultCard(track: AudioTrack, favorite: Boolean = false, onFavorite: (() -> Unit)? = null, onClick: () -> Unit) {
     val tint = when (track.kind) { SearchKind.TRACK -> Pink; SearchKind.ARTIST -> Aqua; SearchKind.ALBUM -> Yellow; SearchKind.VIDEO -> Purple; SearchKind.PLAYLIST -> Mint }
     Row(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Color(0xFF2D203F)).clickable(onClick = onClick).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(54.dp).shadow(4.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(tint, Purple))), contentAlignment = Alignment.Center) {
@@ -466,6 +510,7 @@ private val availableEngines = listOf("Todos") + SearchEngines.all
             Text("${track.source}${track.licenseUrl?.let { " · ${licenseLabel(it)}" } ?: ""}", color = Aqua.copy(alpha = .88f), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (track.kind == SearchKind.TRACK) Text(formatDuration(track.durationMs), color = Color(0xFFA99BBE), fontSize = 10.sp, modifier = Modifier.padding(horizontal = 5.dp))
+        if (track.kind == SearchKind.TRACK && onFavorite != null) IconButton(onClick = onFavorite, modifier = Modifier.size(34.dp)) { Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favorito", tint = if (favorite) Pink else Color(0xFFBFB2D1), modifier = Modifier.size(18.dp)) }
         Icon(if (track.kind == SearchKind.TRACK) Icons.Default.PlayArrow else Icons.Default.OpenInNew, null, tint = Pink)
     }
 }
@@ -489,6 +534,30 @@ private val availableEngines = listOf("Todos") + SearchEngines.all
     }
 }
 
+private fun readFavoriteTracks(serialized: String): List<AudioTrack> = runCatching {
+    val array = org.json.JSONArray(serialized)
+    (0 until array.length()).mapNotNull { index ->
+        val item = array.optJSONObject(index) ?: return@mapNotNull null
+        val kind = runCatching { SearchKind.valueOf(item.optString("kind", SearchKind.TRACK.name)) }.getOrDefault(SearchKind.TRACK)
+        AudioTrack(
+            item.optLong("id"), item.optString("title"), item.optString("artist"), item.optLong("durationMs"),
+            android.net.Uri.parse(item.optString("uri")), item.optString("source"),
+            item.optString("licenseUrl").takeIf { it.isNotBlank() }, item.optString("sourceUrl").takeIf { it.isNotBlank() }, kind,
+            item.optString("imageUrl").takeIf { it.isNotBlank() }
+        )
+    }
+}.getOrDefault(emptyList())
+
+private fun writeFavoriteTracks(tracks: List<AudioTrack>): String = org.json.JSONArray().apply {
+    tracks.forEach { track ->
+        put(org.json.JSONObject().apply {
+            put("id", track.id); put("title", track.title); put("artist", track.artist); put("durationMs", track.durationMs)
+            put("uri", track.uri.toString()); put("source", track.source); put("licenseUrl", track.licenseUrl ?: "")
+            put("sourceUrl", track.sourceUrl ?: ""); put("kind", track.kind.name); put("imageUrl", track.imageUrl ?: "")
+        })
+    }
+}.toString()
+
 private fun formatDuration(duration: Long): String { val total = duration / 1000; return String.format(Locale.getDefault(), "%d:%02d", total / 60, total % 60) }
 private fun licenseLabel(url: String?): String = when {
     url == null -> "licencia no disponible"
@@ -511,11 +580,16 @@ private fun licenseLabel(url: String?): String = when {
     }
 }
 
-@Composable private fun FullPlayer(track: AudioTrack, playback: com.laclave.candytune.PlaybackSnapshot, error: String?, onToggle: () -> Unit, onNext: () -> Unit, onPrevious: () -> Unit, onSeek: (Long) -> Unit, onClose: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF392154), Color(0xFF171027)))).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+@Composable private fun FullPlayer(track: AudioTrack, playback: com.laclave.candytune.PlaybackSnapshot, error: String?, favorite: Boolean, onToggleFavorite: () -> Unit, onToggle: () -> Unit, onNext: () -> Unit, onPrevious: () -> Unit, onSeek: (Long) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.background(Brush.verticalGradient(listOf(Color(0xFF392154), Color(0xFF171027)))).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(18.dp)); Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { TextButton(onClick = onClose) { Icon(Icons.Default.ExpandMore, null, tint = Color.White); Text("Minimizar", color = Color.White) }; Spacer(Modifier.weight(1f)); Text("REPRODUCTOR", color = Aqua, fontSize = 11.sp, fontWeight = FontWeight.Black) }
-        Spacer(Modifier.height(28.dp)); GlossBadge("♪", listOf(Pink, Purple, Aqua), Modifier.fillMaxWidth().height(250.dp), 32)
-        Spacer(Modifier.height(28.dp)); Text(track.title, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(20.dp))
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).shadow(18.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Pink, Purple, Aqua))), contentAlignment = Alignment.Center) {
+            track.imageUrl?.let { AsyncImage(model = it, contentDescription = "Portada de ${track.title}", contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()) }
+            if (track.imageUrl == null) { SugarTexture(Modifier.matchParentSize(), track.title.hashCode()); Icon(Icons.Default.Album, null, tint = Color.White, modifier = Modifier.size(96.dp)) }
+            Box(Modifier.align(Alignment.TopEnd).padding(12.dp).size(42.dp).clip(CircleShape).background(Color.Black.copy(alpha = .35f)).clickable(onClick = onToggleFavorite), contentAlignment = Alignment.Center) { Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favorito", tint = if (favorite) Pink else Color.White) }
+        }
+        Spacer(Modifier.height(22.dp)); Text(track.title, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp)); Text(track.artist, color = Aqua, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text("Fuente: ${track.source}", color = Color(0xFFC5B8D9), fontSize = 12.sp)
         track.sourceUrl?.let { Text("Registro original disponible", color = Aqua.copy(alpha = .85f), fontSize = 10.sp) }
