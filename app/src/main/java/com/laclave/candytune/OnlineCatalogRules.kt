@@ -27,9 +27,9 @@ object OnlineCatalogRules {
             recordingUrl.startsWith("https://") && licenseUrl?.let { allowsLicense(it) } == true
 
     fun cccLicense(description: String): String? {
-        val match = Regex("https?://creativecommons\\.org/(?:licenses/(?:by|by-sa)/(?:3\\.0|4\\.0)|publicdomain/zero/1\\.0)/", RegexOption.IGNORE_CASE)
+        val match = Regex("https?://creativecommons\\.org/(?:licenses/(?:by-sa|by)/(?:3\\.0|4\\.0)|publicdomain/zero/1\\.0)/?", RegexOption.IGNORE_CASE)
             .find(description) ?: return null
-        return match.value
+        return match.value.lowercase(java.util.Locale.ROOT).trimEnd('/') + "/"
     }
     val allowedLicenses = setOf(
         "http://creativecommons.org/licenses/by/4.0/", "https://creativecommons.org/licenses/by/4.0/",
