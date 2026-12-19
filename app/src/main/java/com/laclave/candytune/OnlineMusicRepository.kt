@@ -47,13 +47,14 @@ internal fun lookupWithFallback(
 internal object CandyTuneHttp {
     /** Use Android's resolver first; if it fails, retry only that hostname over HTTPS DNS. */
     private val fallbackDns: Dns by lazy {
-        val bootstrapDns = Dns { hostname ->
-            if (hostname.equals("cloudflare-dns.com", ignoreCase = true)) {
-                listOf(
-                    InetAddress.getByAddress(hostname, byteArrayOf(1, 1, 1, 1)),
-                    InetAddress.getByAddress(hostname, byteArrayOf(1, 0, 0, 1))
-                )
-            } else Dns.SYSTEM.lookup(hostname)
+        val bootstrapDns = object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> =
+                if (hostname.equals("cloudflare-dns.com", ignoreCase = true)) {
+                    listOf(
+                        InetAddress.getByAddress(hostname, byteArrayOf(1, 1, 1, 1)),
+                        InetAddress.getByAddress(hostname, byteArrayOf(1, 0, 0, 1))
+                    )
+                } else Dns.SYSTEM.lookup(hostname)
         }
         val bootstrapClient = OkHttpClient.Builder()
             .dns(bootstrapDns)
@@ -64,8 +65,9 @@ internal object CandyTuneHttp {
             .client(bootstrapClient)
             .url("https://cloudflare-dns.com/dns-query".toHttpUrl())
             .build()
-        Dns { hostname ->
-            lookupWithFallback(hostname, Dns.SYSTEM::lookup) { failedHost -> httpsDns.lookup(failedHost) }
+        object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> =
+                lookupWithFallback(hostname, Dns.SYSTEM::lookup) { failedHost -> httpsDns.lookup(failedHost) }
         }
     }
 
