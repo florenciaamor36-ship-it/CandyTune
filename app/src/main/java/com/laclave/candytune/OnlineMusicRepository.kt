@@ -100,18 +100,14 @@ class OnlineMusicRepository {
             AudioTrack(-((trackId.hashCode().toLong() and 0x7fffffffL).coerceAtLeast(1L)), item.optString("title", "Sin título"), artist, durationMs, uri, "Audius", item.optString("license").takeIf { it.isNotBlank() }, sourceUrl)
         }
     }
-    val supportedEngines = listOf(
-        "Audius", "media.ccc.de", "PeerTube",
-        "YouTube Music", "YouTube", "SoundCloud", "Bandcamp"
-    )
+    // Sources explicitly requested for CandyTune: keep independent sections in UI.
+    val supportedEngines = SearchEngines.all
 
     suspend fun searchDetailed(query: String, page: Int = 1, engine: String = "Todos", kind: SearchKind = SearchKind.TRACK): OnlineSearchResult = supervisorScope {
         val selected = (if (engine == "Todos") supportedEngines else listOf(engine).filter { it in supportedEngines })
             .filter { OnlineCatalogRules.supportsSearchKind(it, kind) }
         val tasks = selected.map { name -> name to async {
             when (name) {
-                "Audius" -> if (kind == SearchKind.TRACK) searchAudius(query, page) else emptyList()
-                "media.ccc.de" -> if (kind == SearchKind.TRACK) searchCcc(query, page) else emptyList()
                 "PeerTube" -> if (kind == SearchKind.TRACK) searchPeerTube(query, page) else emptyList()
                 else -> searchWithNewPipe(name, query, page, kind)
             }
@@ -180,21 +176,23 @@ class OnlineMusicRepository {
         }
         val musicSearch = engine == "YouTube Music"
         val service = NewPipe.getService(serviceName)
-        val filter = when {
-            musicSearch -> when (kind) {
+        val filters = when {
+            engine == "SoundCloud" -> emptyList()
+            musicSearch -> listOf(when (kind) {
                 SearchKind.TRACK -> YoutubeSearchQueryHandlerFactory.MUSIC_SONGS
                 SearchKind.ARTIST -> YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS
                 SearchKind.ALBUM -> YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS
                 SearchKind.VIDEO -> YoutubeSearchQueryHandlerFactory.MUSIC_VIDEOS
                 SearchKind.PLAYLIST -> YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS
-            }
-            else -> when (kind) {
+            })
+            engine == "YouTube" -> listOf(when (kind) {
                 SearchKind.TRACK, SearchKind.VIDEO -> YoutubeSearchQueryHandlerFactory.VIDEOS
                 SearchKind.ARTIST -> YoutubeSearchQueryHandlerFactory.CHANNELS
                 SearchKind.PLAYLIST, SearchKind.ALBUM -> YoutubeSearchQueryHandlerFactory.PLAYLISTS
-            }
+            })
+            else -> emptyList()
         }
-        val handler = service.searchQHFactory.fromQuery(query, listOf(filter), "")
+        val handler = service.searchQHFactory.fromQuery(query, filters, "")
         val firstPage = SearchInfo.getInfo(service, handler)
         var items = firstPage.relatedItems
         var token = firstPage.nextPage

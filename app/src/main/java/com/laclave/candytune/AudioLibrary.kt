@@ -9,6 +9,10 @@ import androidx.compose.runtime.setValue
 
 enum class SearchKind(val label: String) { TRACK("Canción"), ARTIST("Artista"), ALBUM("Álbum"), VIDEO("Video"), PLAYLIST("Playlist") }
 
+object SearchEngines {
+    val all = listOf("SoundCloud", "YouTube", "YouTube Music", "PeerTube")
+}
+
 data class AudioTrack(
     val id: Long,
     val title: String,

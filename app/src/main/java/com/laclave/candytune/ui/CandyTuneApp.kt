@@ -20,6 +20,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.laclave.candytune.AudioTrack
 import com.laclave.candytune.SearchKind
+import com.laclave.candytune.SearchEngines
+import com.laclave.candytune.OnlineCatalogRules
 import java.util.Locale
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -112,9 +114,18 @@ fun CandyTuneApp(
                 Spacer(Modifier.height(16.dp))
             }
             if (playableOnline.isNotEmpty()) {
-                HomeSectionHeader("Tu música online", "Ver búsqueda") { onSelectKind(SearchKind.TRACK); onSearchOnline("") }
-                LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(playableOnline.take(12), key = { "home:${it.source}:${it.id}" }) { track -> AlbumStyleCard(track) { onPlay(track) } }
+                HomeSectionHeader("Resultados por motor", "Buscar") { onSelectKind(SearchKind.TRACK); onSearchOnline("") }
+                SearchEngines.all.forEach { source ->
+                    val sourceTracks = playableOnline.filter { it.source == source }
+                    if (sourceTracks.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(source, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text("${sourceTracks.size} temas", color = Aqua, fontSize = 9.sp)
+                        }
+                        LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(sourceTracks.take(12), key = { "home:${it.source}:${it.id}" }) { track -> AlbumStyleCard(track) { onPlay(track) } }
+                        }
+                    }
                 }
                 Spacer(Modifier.height(22.dp))
             } else {
@@ -220,7 +231,7 @@ fun CandyTuneApp(
     if (showSettings) AlertDialog(
         onDismissRequest = { showSettings = false },
         title = { Text("Ajustes de CandyTune") },
-        text = { Text("CandyTune integra NewPipe Extractor v0.27.1, © Team NewPipe, bajo GPL-3.0-or-later. En el selector: Audius, media.ccc.de, PeerTube, YouTube, YouTube Music, SoundCloud y Bandcamp. Internet Archive está excluido. La disponibilidad de cada fuente puede cambiar. Si falla el DNS del dispositivo, la app intenta resolver ese nombre con Cloudflare mediante DNS sobre HTTPS (Cloudflare recibe el nombre consultado). Licencia y créditos: abrí el código fuente de CandyTune.") },
+        text = { Text("CandyTune integra NewPipe Extractor v0.27.1, © Team NewPipe, bajo GPL-3.0-or-later. Motores visibles: SoundCloud, YouTube, YouTube Music y PeerTube. Audius, media.ccc.de, Bandcamp e Internet Archive están excluidos por decisión del usuario. La disponibilidad de cada fuente puede cambiar. Si falla el DNS del dispositivo, la app intenta resolver ese nombre con Cloudflare mediante DNS sobre HTTPS (Cloudflare recibe el nombre consultado). Licencia y créditos: abrí el código fuente de CandyTune.") },
         confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Entendido") } },
         containerColor = Color(0xFF302344),
         titleContentColor = Color.White,
@@ -253,7 +264,7 @@ fun CandyTuneApp(
     Box(Modifier.size(39.dp).shadow(6.dp, CircleShape).background(Color(0xFF302344), CircleShape), contentAlignment = Alignment.Center) { Icon(icon, desc, tint = Color.White, modifier = Modifier.size(19.dp)) }
 }
 
-private val availableEngines = listOf("Todos", "Audius", "media.ccc.de", "PeerTube", "YouTube Music", "YouTube", "SoundCloud", "Bandcamp")
+private val availableEngines = listOf("Todos") + SearchEngines.all
 
 @Composable private fun EngineSelector(selected: String, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
@@ -309,17 +320,28 @@ private val availableEngines = listOf("Todos", "Audius", "media.ccc.de", "PeerTu
         Spacer(Modifier.height(10.dp))
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Pink, trackColor = Color(0xFF4A355E))
         if (error != null) Text("Algunos motores no respondieron: $error", color = Yellow, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(vertical = 7.dp))
-        if (tracks.isNotEmpty()) Text("${tracks.size} coincidencias · ordenadas por cercanía", color = Aqua.copy(alpha = .9f), fontSize = 10.sp, modifier = Modifier.padding(vertical = 6.dp))
-        if (!loading && tracks.isEmpty()) {
-            Box(Modifier.fillMaxWidth().padding(top = 14.dp).shadow(7.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Color(0xFF302344)).padding(16.dp)) {
-                Column { Text(if (error == null) "Todavía no hay coincidencias" else "No encontré resultados disponibles", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.height(5.dp)); Text("Probá una frase más corta o elegí un motor compatible con ${selectedKind.label.lowercase()}.", color = Color(0xFFC5B8D9), fontSize = 11.sp, lineHeight = 16.sp) }
+        if (tracks.isNotEmpty()) Text("Resultados separados por motor · ${tracks.size} coincidencias", color = Aqua.copy(alpha = .9f), fontSize = 10.sp, modifier = Modifier.padding(vertical = 6.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f).padding(top = 5.dp)) {
+            val enginesToShow = if (selectedEngine == "Todos") SearchEngines.all else listOf(selectedEngine)
+            items(enginesToShow) { source ->
+                val sourceTracks = tracks.filter { it.source == source }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF241934)).padding(horizontal = 10.dp, vertical = 9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(source, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                        Text(if (sourceTracks.isEmpty()) "0 resultados" else "${sourceTracks.size} resultados", color = Aqua, fontSize = 9.sp)
+                    }
+                    if (sourceTracks.isEmpty()) {
+                        Text(when {
+                            !OnlineCatalogRules.supportsSearchKind(source, selectedKind) -> "Este motor no ofrece búsqueda por ${selectedKind.label.lowercase()}."
+                            loading -> "Buscando en este motor…"
+                            else -> "No hubo coincidencias o el motor no respondió."
+                        }, color = Color(0xFFBFB2D1), fontSize = 10.sp, modifier = Modifier.padding(top = 7.dp, bottom = 3.dp))
+                    } else {
+                        sourceTracks.forEachIndexed { index, track -> SearchResultCard(track, onClick = { onOpen(track) }) }
+                    }
+                }
             }
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.weight(1f).padding(top = 5.dp)) {
-            items(tracks, key = { "${it.source}:${it.id}:${it.kind}" }) { track ->
-                SearchResultCard(track, onClick = { onOpen(track) })
-            }
-            item { if (tracks.isNotEmpty()) TextButton(onClick = onLoadMore, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text(if (loading) "Cargando…" else "Ver más resultados", color = Aqua) } }
+            item { if (tracks.isNotEmpty()) TextButton(onClick = onLoadMore, enabled = !loading, modifier = Modifier.fillMaxWidth()) { Text(if (loading) "Cargando…" else "Ver más por motor", color = Aqua) } }
         }
     }
 }

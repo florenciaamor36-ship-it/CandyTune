@@ -62,8 +62,8 @@ object OnlineCatalogRules {
 
 
     fun supportsSearchKind(engine: String, kind: SearchKind): Boolean = when (kind) {
-        SearchKind.TRACK -> true
-        SearchKind.ARTIST -> engine == "YouTube Music"
+        SearchKind.TRACK -> engine in setOf("SoundCloud", "YouTube", "YouTube Music", "PeerTube")
+        SearchKind.ARTIST -> engine == "YouTube" || engine == "YouTube Music"
         SearchKind.ALBUM -> engine == "YouTube Music"
         SearchKind.VIDEO -> engine == "YouTube" || engine == "YouTube Music"
         SearchKind.PLAYLIST -> engine == "YouTube" || engine == "YouTube Music"

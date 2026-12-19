@@ -48,3 +48,11 @@
 - [x] Mantiene la identidad CandyTune: degradados saturados, azúcar/brillo, relieve, sombras y controles de reproducción visibles en tarjetas.
 - [ ] Revisar la vista en el teléfono Android de Daniel; la captura de CI debe comprobar densidad/tamaño y desplazamiento en pantalla real.
 - [ ] Portada necesita datos de tendencias y portadas reales por motor (todavía no hay API para rellenar álbum art fiable ni recomendaciones personalizadas).
+
+
+## Motores por solicitud de Daniel (2026-12-19)
+- [x] Motores permitidos en selector y consultas reducidos a SoundCloud, YouTube, YouTube Music y PeerTube. Audius, media.ccc.de y Bandcamp no se invocan ni se muestran.
+- [x] Búsqueda por tipo canción/artista/álbum/video/playlist mantiene solo fuentes compatibles.
+- [x] Resultados agrupados bajo una sección por motor con conteo/estado vacío, incluso al buscar en todos.
+- [ ] Las funciones de pista exactas dependen de los extractores de terceros; validar por motor en teléfono. SoundCloud/YouTube pueden bloquear o cambiar respuestas.
+- [x] Spotube revisado como referencia open source de navegación musical; CandyTune adopta patrones genéricos y conserva marca/skin propia, no reutiliza assets/código/UI literal. Spotube está en Flutter y usa plugins; CandyTune sigue Compose nativo Android.

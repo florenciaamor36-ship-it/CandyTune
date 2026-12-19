@@ -76,12 +76,13 @@ class OnlineCatalogRulesTest {
 
     @Test fun searchKindsOnlyUseEnginesThatReturnThatEntityType() {
         assertTrue(OnlineCatalogRules.supportsSearchKind("YouTube Music", SearchKind.ARTIST))
-        assertFalse(OnlineCatalogRules.supportsSearchKind("YouTube", SearchKind.ARTIST))
+        assertTrue(OnlineCatalogRules.supportsSearchKind("YouTube", SearchKind.ARTIST))
         assertTrue(OnlineCatalogRules.supportsSearchKind("YouTube Music", SearchKind.ALBUM))
         assertTrue(OnlineCatalogRules.supportsSearchKind("YouTube", SearchKind.VIDEO))
         assertFalse(OnlineCatalogRules.supportsSearchKind("Audius", SearchKind.ALBUM))
         assertFalse(OnlineCatalogRules.supportsSearchKind("media.ccc.de", SearchKind.ARTIST))
         assertFalse(OnlineCatalogRules.supportsSearchKind("SoundCloud", SearchKind.VIDEO))
+        assertFalse(OnlineCatalogRules.supportsSearchKind("Bandcamp", SearchKind.TRACK))
     }
 
     @Test fun relevancePrioritizesExactTitleThenArtistAndDropsUnrelated() {
@@ -93,10 +94,13 @@ class OnlineCatalogRulesTest {
     }
 
     @Test fun selectedEngineExcludesArchiveAndUnknownEngines() {
-        val engines = listOf("Audius", "media.ccc.de", "PeerTube", "YouTube Music", "YouTube", "SoundCloud", "Bandcamp")
+        val engines = SearchEngines.all
         assertTrue(engines.contains("YouTube Music"))
         assertTrue(engines.contains("SoundCloud"))
-        assertTrue(engines.contains("Bandcamp"))
+        assertTrue(engines.contains("PeerTube"))
+        assertFalse(engines.contains("Audius"))
+        assertFalse(engines.contains("media.ccc.de"))
+        assertFalse(engines.contains("Bandcamp"))
         assertFalse(engines.contains("Internet Archive"))
     }
 
