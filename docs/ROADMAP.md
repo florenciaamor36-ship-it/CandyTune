@@ -11,7 +11,7 @@
 - [x] Añadida integración NewPipe Extractor v0.27.1 GPL-3.0-or-later como motor seleccionable para YouTube Music, YouTube, SoundCloud y Bandcamp.
 - [x] Resolución del enlace seleccionado a una URL directa de audio/HLS/DASH antes de entregarla al reproductor Media3.
 - [ ] Compilación y tests CI de la integración NewPipe; resolver incompatibilidades de dependencias/build. Se elevó Kotlin a 2.5.0 para ser compatible con el metadato Kotlin usado por NewPipe Extractor v0.27.1. Pendiente nueva ejecución CI.
-- [ ] Ejecutar prueba automatizada de búsqueda de YouTube Music, resolución de stream y buffering Media3 en emulador Android (primer intento no inició porque el runner no ofreció aceleración KVM; el flujo ahora sube la APK de debug antes de intentar emulador, así un fallo de arranque no borra el artefacto de prueba; KVM se configura según guía del runner).
+- [ ] CI ya arranca emulador y pasa compilación/tests unitarios. La prueba YouTube Music busca resultados, pero resolución falló por bloqueo de Google a IP anónima de CI (`LOGIN_REQUIRED`, confirmación anti-bot); prueba añadida para Audius en el emulador. Sin pruebas exitosas end-to-end aún.
 - [ ] Prueba end-to-end de búsqueda/stream por motor en el teléfono Android real de Daniel (no reemplazada por emulador).
 - [ ] Resolver audio por cada item de la cola; el avance actual de NewPipe reproduce en cola de una sola pista mientras se construye la resolución por transición.
 - [ ] Sesión de medios/servicio en segundo plano, notificación y controles del sistema.
@@ -31,5 +31,5 @@
 
 - [ ] DNS HTTPS Cloudflare agregado como respaldo cuando falla el DNS del dispositivo. Pendiente: compilar, probar en emulador/teléfono y comprobar búsqueda/reproducción real; no afirmar resuelto hasta eso.
 
-- [ ] Recuperación DNS para búsquedas, extracción NewPipe y stream Media3: resolver del sistema primero; Cloudflare DNS-over-HTTPS solo como fallback si el sistema devuelve UnknownHost. No validado aún en Android real; además requiere conectividad HTTPS a Cloudflare. La app debe informar esta consulta de DNS externa.
+- [ ] Recuperación DNS del sistema con respaldo Cloudflare DNS-over-HTTPS implementada para búsquedas, NewPipe y streams Media3. Tests unitarios cubren prioridad/fallback; falta validar en teléfono real con el DNS que falla. Usa Cloudflare solo al recibir UnknownHost del resolver del sistema.
 - [ ] Se mantiene NewPipe Extractor v0.27.1; la actualización a v0.27.2 se descartó porque usa metadatos Kotlin incompatibles con el compilador actual. El client ID de SoundCloud y la búsqueda requieren validación tras el cambio de DNS.
