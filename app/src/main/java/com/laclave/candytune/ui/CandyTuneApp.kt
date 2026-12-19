@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.Offset
@@ -222,7 +223,19 @@ fun CandyTuneApp(
         } else {
             Row(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF302344)).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Search, null, tint = Aqua, modifier = Modifier.size(19.dp)); Spacer(Modifier.width(9.dp))
-                BasicTextField(value = query, onValueChange = { query = it }, modifier = Modifier.weight(1f), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp), decorationBox = { inner -> if (query.isEmpty()) Text("Buscar en tu colección", color = Color(0xFFA99BBE), fontSize = 12.sp); inner() })
+                BasicTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp),
+                    decorationBox = { inner ->
+                        if (query.isEmpty()) {
+                            Text("Buscar en tu colección", color = Color(0xFFA99BBE), fontSize = 12.sp)
+                        }
+                        inner()
+                    }
+                )
                 Box { IconButton(onClick = { filterMenu = true }) { Icon(Icons.Default.FilterList, "Filtrar", tint = if (onlyLong) Pink else Aqua) }; DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) { DropdownMenuItem(text = { Text(if (onlyLong) "Mostrar todas" else "Duración: 3 min o más") }, onClick = { onlyLong = !onlyLong; filterMenu = false }) } }
             }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {

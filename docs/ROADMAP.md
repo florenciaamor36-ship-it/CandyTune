@@ -7,8 +7,8 @@
 - Internet Archive excluido por pedido explícito.
 
 ## Motores e integración
-- [x] Adaptadores existentes: Audius (API oficial), media.ccc.de (grabaciones de audio con licencia declarada y atribución), PeerTube (instancias públicas, filtro de licencia/audio según adaptador actual).
-- [x] Añadida integración NewPipe Extractor v0.27.1 GPL-3.0-or-later como motor seleccionable para YouTube Music, YouTube, SoundCloud y Bandcamp.
+- [x] Adaptadores heredados existen en el código, pero tras pedido de Daniel solo se habilitan/consultan SoundCloud, YouTube, YouTube Music y PeerTube. Audius, media.ccc.de y Bandcamp no se ofrecen como motores activos.
+- [x] NewPipe Extractor v0.27.1 GPL-3.0-or-later usado para YouTube Music, YouTube y SoundCloud; Bandcamp permanece excluido de la configuración activa.
 - [x] Resolución del enlace seleccionado a una URL directa de audio/HLS/DASH antes de entregarla al reproductor Media3.
 - [x] Compilación y tests unitarios CI para la rama con recuperación DNS y NewPipe; emulador pasó prueba Audius búsqueda+buffer Media3 (2026-12-19).
 - [x] CI emulador: Audius encontró resultados y Media3 llegó a READY. YouTube Music devolvió resultados pero Google bloqueó resolución desde IP anónima CI; esa prueba queda omitida por bloqueo externo, no validada.

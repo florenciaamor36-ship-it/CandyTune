@@ -30,3 +30,7 @@ Inicio usa un formato de descubrimiento de música con búsqueda arriba, seccion
 
 ## Motores de búsqueda
 Motores online visibles y consultados: SoundCloud, YouTube, YouTube Music y PeerTube. Audius, media.ccc.de y Bandcamp no se invocan ni se muestran. La búsqueda permite canción, artista, álbum, video o playlist cuando el motor soporta ese tipo, y agrupa resultados por motor.
+
+
+## Interfaz profesional en progreso
+La búsqueda incorpora filtros operativos y secciones por motor; la biblioteca permite buscar y filtrar el catálogo local. Las preferencias muestran fuentes activas y datos de privacidad. Funciones como tendencias, favoritos persistentes y cola editable permanecen pendientes.
