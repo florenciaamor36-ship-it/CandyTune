@@ -55,6 +55,8 @@ fun CandyTuneApp(
     onRefreshPlayback: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableStateOf("Inicio") }
+    var playerExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(playback.track?.id) { if (playback.track != null) playerExpanded = true }
     LaunchedEffect(playback.track?.id, playback.playing) {
         while (playback.playing) { kotlinx.coroutines.delay(500); onRefreshPlayback() }
     }
@@ -70,7 +72,10 @@ fun CandyTuneApp(
                     else -> HomeScreen(onlineTracks, onlineLoading, onlineError, onSearchOnline, onLoadMoreOnline, audioTracks, hasAudioPermission, onRequestAudioPermission, onPlay = onPlayTrack)
                 }
                 playbackError?.let { message -> Text("No se pudo reproducir: $message", color = Yellow, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) }
-                playback.track?.let { track -> MiniPlayer(track, playback, onTogglePlayback, onNextTrack, onPreviousTrack, onSeek) }
+                playback.track?.let { track ->
+                    if (playerExpanded) FullPlayer(track, playback, playbackError, onTogglePlayback, onNextTrack, onPreviousTrack, onSeek, onClose = { playerExpanded = false })
+                    else MiniPlayer(track, playback, onTogglePlayback, onNextTrack, onPreviousTrack, onSeek, onExpand = { playerExpanded = true })
+                }
                 NavigationBar(containerColor = Color(0xF2191128), tonalElevation = 0.dp) {
                     listOf(Triple("Inicio", Icons.Default.Home, "Inicio"), Triple("Buscar", Icons.Default.Search, "Buscar"), Triple("Biblioteca", Icons.Default.LibraryMusic, "Biblioteca"), Triple("Videos", Icons.Default.Videocam, "Videos")).forEach { (label, icon, title) ->
                         NavigationBarItem(selected = selectedTab == label, onClick = { selectedTab = label }, icon = { Icon(icon, title) }, label = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Pink, selectedTextColor = Pink, unselectedIconColor = Color(0xFFA99BBE), unselectedTextColor = Color(0xFFA99BBE), indicatorColor = Color(0xFF4A285D)))
@@ -232,15 +237,31 @@ private fun licenseLabel(url: String?): String = when {
     else -> "licencia declarada"
 }
 
-@Composable private fun MiniPlayer(track: AudioTrack, playback: com.laclave.candytune.PlaybackSnapshot, onToggle: () -> Unit, onNext: () -> Unit, onPrevious: () -> Unit, onSeek: (Long) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).shadow(10.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Color(0xFF352548)).padding(horizontal = 11.dp, vertical = 8.dp)) {
+@Composable private fun MiniPlayer(track: AudioTrack, playback: com.laclave.candytune.PlaybackSnapshot, onToggle: () -> Unit, onNext: () -> Unit, onPrevious: () -> Unit, onSeek: (Long) -> Unit, onExpand: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).shadow(10.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Color(0xFF352548)).clickable(onClick = onExpand).padding(horizontal = 11.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GlossBadge("♪", listOf(Pink, Purple), Modifier.size(39.dp), 12); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text(track.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(track.artist, color = Aqua, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            GlossBadge("♪", listOf(Pink, Purple), Modifier.size(39.dp), 12); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text(track.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); Text("${track.artist} · ${track.source}", color = Aqua, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             IconButton(onClick = onPrevious) { Icon(Icons.Default.SkipPrevious, null, tint = Color.White) }
             IconButton(onClick = onToggle) { Icon(if (playback.playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Pink) }
             IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, null, tint = Color.White) }
         }
         Slider(value = playback.positionMs.toFloat().coerceIn(0f, playback.durationMs.coerceAtLeast(1L).toFloat()), onValueChange = { onSeek(it.toLong()) }, valueRange = 0f..playback.durationMs.coerceAtLeast(1L).toFloat(), modifier = Modifier.fillMaxWidth().height(22.dp), colors = SliderDefaults.colors(thumbColor = Pink, activeTrackColor = Aqua, inactiveTrackColor = Color(0xFF604C72)))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(formatDuration(playback.positionMs), color = Color(0xFFBFB2D1), fontSize = 9.sp); Text(formatDuration(playback.durationMs), color = Color(0xFFBFB2D1), fontSize = 9.sp) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(formatDuration(playback.positionMs), color = Color(0xFFBFB2D1), fontSize = 9.sp); Text("Tocá para abrir el reproductor", color = Aqua, fontSize = 9.sp); Text(formatDuration(playback.durationMs), color = Color(0xFFBFB2D1), fontSize = 9.sp) }
+    }
+}
+
+@Composable private fun FullPlayer(track: AudioTrack, playback: com.laclave.candytune.PlaybackSnapshot, error: String?, onToggle: () -> Unit, onNext: () -> Unit, onPrevious: () -> Unit, onSeek: (Long) -> Unit, onClose: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF392154), Color(0xFF171027)))).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(18.dp)); Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { TextButton(onClick = onClose) { Icon(Icons.Default.ExpandMore, null, tint = Color.White); Text("Minimizar", color = Color.White) }; Spacer(Modifier.weight(1f)); Text("REPRODUCTOR", color = Aqua, fontSize = 11.sp, fontWeight = FontWeight.Black) }
+        Spacer(Modifier.height(28.dp)); GlossBadge("♪", listOf(Pink, Purple, Aqua), Modifier.fillMaxWidth().height(250.dp), 32)
+        Spacer(Modifier.height(28.dp)); Text(track.title, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(8.dp)); Text(track.artist, color = Aqua, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("Fuente: ${track.source}", color = Color(0xFFC5B8D9), fontSize = 12.sp)
+        track.sourceUrl?.let { Text("Registro original disponible", color = Aqua.copy(alpha = .85f), fontSize = 10.sp) }
+        error?.let { Text("No se pudo reproducir: $it", color = Yellow, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp)) }
+        Spacer(Modifier.height(22.dp)); Slider(value = playback.positionMs.toFloat().coerceIn(0f, playback.durationMs.coerceAtLeast(1L).toFloat()), onValueChange = { onSeek(it.toLong()) }, valueRange = 0f..playback.durationMs.coerceAtLeast(1L).toFloat(), colors = SliderDefaults.colors(thumbColor = Pink, activeTrackColor = Aqua, inactiveTrackColor = Color(0xFF604C72)))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(formatDuration(playback.positionMs), color = Color(0xFFBFB2D1), fontSize = 11.sp); Text(formatDuration(playback.durationMs), color = Color(0xFFBFB2D1), fontSize = 11.sp) }
+        Spacer(Modifier.height(16.dp)); Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) { IconButton(onClick = onPrevious, modifier = Modifier.size(58.dp)) { Icon(Icons.Default.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(34.dp)) }; Spacer(Modifier.width(22.dp)); Box(Modifier.size(76.dp).shadow(12.dp, CircleShape).clip(CircleShape).background(Brush.linearGradient(listOf(Pink, Purple))).clickable(onClick = onToggle), contentAlignment = Alignment.Center) { Icon(if (playback.playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Reproducir o pausar", tint = Color.White, modifier = Modifier.size(40.dp)) }; Spacer(Modifier.width(22.dp)); IconButton(onClick = onNext, modifier = Modifier.size(58.dp)) { Icon(Icons.Default.SkipNext, null, tint = Color.White, modifier = Modifier.size(34.dp)) } }
+        Spacer(Modifier.height(28.dp))
     }
 }
